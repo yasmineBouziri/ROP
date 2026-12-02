@@ -1,0 +1,6 @@
+{
+  "nom": "baisse_demande",
+  "description": "Baisse de la demande de 15 % (effectifs réduits).",
+  "coefficients": {"demande": 0.85, "cout_transport": 1.0, "prix_denrees": 1.0, "budget": 1.0, "sites_fermes": []},
+  "modules": {}
+}

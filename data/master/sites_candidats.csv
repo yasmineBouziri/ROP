@@ -1,0 +1,6 @@
+site_id,nom,ville,lat,lon,niveau,capacite_kg,capacite_froid_kg,cout_fixe_dt
+S01,Entrepot central Ben Arous,Ben Arous,36.753,10.219,2,12000,4000,4500
+S02,Depot Sousse,Sousse,35.825,10.608,0,10000,3500,3200
+S03,Depot Sfax,Sfax,34.74,10.76,0,10000,3500,3000
+S04,Depot Kairouan,Kairouan,35.678,10.096,0,8000,2500,2500
+S05,Depot Bizerte,Bizerte,37.274,9.873,0,8000,2500,2700
