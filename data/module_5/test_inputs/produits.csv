@@ -1,0 +1,16 @@
+produit_id,nom,famille,besoin_froid
+P01,semoule,cereales,0
+P02,pates alimentaires,cereales,0
+P03,riz,cereales,0
+P04,huile vegetale,matieres_grasses,0
+P05,sucre,epicerie,0
+P06,lait uht,produits_laitiers,0
+P07,concentre de tomate,conserves,0
+P08,pois chiches,legumineuses,0
+P09,farine,cereales,0
+P10,lait frais pasteurise,produits_laitiers,1
+P11,yaourt,produits_laitiers,1
+P12,viande bovine congelee,viandes,1
+P13,poulet congele,viandes,1
+P14,legumes frais,fruits_legumes,1
+P15,fromage,produits_laitiers,1
