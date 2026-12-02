@@ -1,0 +1,11 @@
+fournisseur_id,nom,type,cout_commande,delai_j,min_commande_kg
+F01,Grossiste alimentaire (Tunis),grossiste,150,4,800
+F02,Marché de gros (Bir El Kassâa),marche_gros,60,1,300
+F03,Centrale laitière,industriel,120,2,1000
+F04,Producteur avicole,producteur,50,2,150
+F05,Boulangerie conventionnée,boulangerie,10,0,30
+F06,Supermarché de proximité,detaillant,15,1,0
+F07,Fournisseur hygiène,specialiste,40,7,100
+F08,Épicerie de gros locale,grossiste_local,25,2,200
+F09,Producteurs locaux (circuit court),producteur,20,1,100
+F10,Coopérative laitière régionale,cooperative,30,1,500

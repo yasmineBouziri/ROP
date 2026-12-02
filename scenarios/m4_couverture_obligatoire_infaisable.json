@@ -1,0 +1,2 @@
+{"nom": "m4_couverture_obligatoire_infaisable", "description": "Cas infaisable : budget divisé par 2 et aucune rupture autorisée",
+ "module_4": {"coef_budget": 0.5, "autoriser_rupture": false}}

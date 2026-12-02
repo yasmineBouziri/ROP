@@ -1,0 +1,2 @@
+{"nom": "m4_grossiste_indisponible", "description": "Le grossiste alimentaire F01 est indisponible toute l'année",
+ "module_4": {"fournisseurs_exclus": ["F01"]}}

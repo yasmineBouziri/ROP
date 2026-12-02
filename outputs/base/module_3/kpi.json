@@ -1,0 +1,91 @@
+{
+  "status": "OPTIMAL",
+  "kpi": [
+    {
+      "nom": "cout_moyen_enfant_jour",
+      "valeur": 4.633,
+      "unite": "DT",
+      "description": "Coût moyen d'une journée de repas par enfant (moyenne des tranches et des mois)"
+    },
+    {
+      "nom": "cout_base_enfant_jour",
+      "valeur": 6.029,
+      "unite": "DT",
+      "description": "Coût du menu actuel (solution de base) aux mêmes prix"
+    },
+    {
+      "nom": "economie_vs_base",
+      "valeur": 23.1,
+      "unite": "%",
+      "description": "Baisse du coût par rapport au menu actuel"
+    },
+    {
+      "nom": "cout_annuel_par_enfant",
+      "valeur": 1691.0,
+      "unite": "DT",
+      "description": "Coût alimentaire annuel d'un enfant"
+    },
+    {
+      "nom": "normes_respectees",
+      "valeur": 21,
+      "unite": "/ 21",
+      "description": "Normes nutritionnelles respectées par le menu optimisé"
+    },
+    {
+      "nom": "normes_non_respectees_base",
+      "valeur": 9,
+      "unite": "/ 21",
+      "description": "Normes non respectées par le menu actuel"
+    },
+    {
+      "nom": "nb_denrees_utilisees",
+      "valeur": 12,
+      "unite": "denrées",
+      "description": "Nombre de denrées différentes dans les menus"
+    },
+    {
+      "nom": "cout_jour_4-6",
+      "valeur": 3.288,
+      "unite": "DT",
+      "description": "Coût par enfant et par jour, tranche 4-6 ans"
+    },
+    {
+      "nom": "cout_jour_7-12",
+      "valeur": 4.716,
+      "unite": "DT",
+      "description": "Coût par enfant et par jour, tranche 7-12 ans"
+    },
+    {
+      "nom": "cout_jour_13-18",
+      "valeur": 5.896,
+      "unite": "DT",
+      "description": "Coût par enfant et par jour, tranche 13-18 ans"
+    }
+  ],
+  "meta": {
+    "temps_resolution_s": 0.291,
+    "objectif": 166.8053,
+    "nb_variables": 504,
+    "nb_contraintes": 720,
+    "type_modele": "PL",
+    "periodes": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "tranches": [
+      "4-6",
+      "7-12",
+      "13-18"
+    ]
+  }
+}

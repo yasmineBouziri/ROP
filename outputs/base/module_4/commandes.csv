@@ -1,0 +1,71 @@
+fournisseur_id,nom,periode,nb_produits,quantite_kg,cout_achat_dt,cout_commande_dt
+F01,Grossiste alimentaire (Tunis),1,3,4249.39,9346.71,150.0
+F01,Grossiste alimentaire (Tunis),2,3,4115.34,9506.09,150.0
+F01,Grossiste alimentaire (Tunis),3,3,4286.79,9569.64,150.0
+F01,Grossiste alimentaire (Tunis),4,3,4249.39,9346.71,150.0
+F01,Grossiste alimentaire (Tunis),5,3,4249.39,9346.71,150.0
+F01,Grossiste alimentaire (Tunis),6,3,4249.39,9346.71,150.0
+F01,Grossiste alimentaire (Tunis),7,3,3775.71,8526.22,150.0
+F01,Grossiste alimentaire (Tunis),8,3,3775.71,8526.22,150.0
+F01,Grossiste alimentaire (Tunis),9,3,4414.75,9835.2,150.0
+F01,Grossiste alimentaire (Tunis),10,3,4249.39,9346.71,150.0
+F01,Grossiste alimentaire (Tunis),11,3,4249.39,9346.71,150.0
+F01,Grossiste alimentaire (Tunis),12,3,4415.34,9614.5,150.0
+F02,Marché de gros (Bir El Kassâa),1,2,5209.74,10392.05,60.0
+F02,Marché de gros (Bir El Kassâa),2,2,5455.23,10821.65,60.0
+F02,Marché de gros (Bir El Kassâa),3,2,5946.2,11680.85,60.0
+F02,Marché de gros (Bir El Kassâa),4,2,5209.74,10392.05,60.0
+F02,Marché de gros (Bir El Kassâa),5,2,5209.74,10392.05,60.0
+F02,Marché de gros (Bir El Kassâa),6,2,5063.96,10136.93,60.0
+F02,Marché de gros (Bir El Kassâa),7,2,4800.0,9675.0,60.0
+F02,Marché de gros (Bir El Kassâa),8,2,4800.0,9675.0,60.0
+F02,Marché de gros (Bir El Kassâa),9,2,5700.71,11251.25,60.0
+F02,Marché de gros (Bir El Kassâa),10,2,5209.74,10392.05,60.0
+F02,Marché de gros (Bir El Kassâa),11,2,5209.74,10392.05,60.0
+F02,Marché de gros (Bir El Kassâa),12,2,5455.23,10821.65,60.0
+F03,Centrale laitière,1,2,13252.76,17908.15,120.0
+F03,Centrale laitière,2,2,13915.4,18803.58,120.0
+F03,Centrale laitière,3,2,14740.66,20004.37,120.0
+F03,Centrale laitière,4,2,13252.76,17908.15,120.0
+F03,Centrale laitière,5,2,13252.76,17908.15,120.0
+F03,Centrale laitière,6,2,13252.76,17908.15,120.0
+F03,Centrale laitière,7,2,11927.49,16117.36,120.0
+F03,Centrale laitière,8,2,11927.49,16117.36,120.0
+F03,Centrale laitière,9,2,14578.02,19698.95,120.0
+F03,Centrale laitière,10,2,13252.76,17908.15,120.0
+F03,Centrale laitière,11,2,13252.76,17908.15,120.0
+F03,Centrale laitière,12,2,13915.4,18803.58,120.0
+F04,Producteur avicole,1,2,1153.8,8469.37,50.0
+F04,Producteur avicole,2,2,1211.47,8892.75,50.0
+F04,Producteur avicole,3,2,1326.88,9739.83,50.0
+F04,Producteur avicole,4,2,1153.8,8469.37,50.0
+F04,Producteur avicole,5,2,1153.8,8469.37,50.0
+F04,Producteur avicole,6,2,1153.8,8469.37,50.0
+F04,Producteur avicole,7,2,1038.43,7622.53,50.0
+F04,Producteur avicole,8,2,1038.43,7622.53,50.0
+F04,Producteur avicole,9,2,1269.16,9316.17,50.0
+F04,Producteur avicole,10,2,1153.8,8469.37,50.0
+F04,Producteur avicole,11,2,1153.8,8469.37,50.0
+F04,Producteur avicole,12,2,1211.47,8892.75,50.0
+F05,Boulangerie conventionnée,1,1,4909.74,4222.38,10.0
+F05,Boulangerie conventionnée,2,1,5155.23,4433.5,10.0
+F05,Boulangerie conventionnée,3,1,5646.2,4855.73,10.0
+F05,Boulangerie conventionnée,4,1,4909.74,4222.38,10.0
+F05,Boulangerie conventionnée,5,1,4909.74,4222.38,10.0
+F05,Boulangerie conventionnée,6,1,4909.74,4222.38,10.0
+F05,Boulangerie conventionnée,7,1,4418.77,3800.14,10.0
+F05,Boulangerie conventionnée,8,1,4418.77,3800.14,10.0
+F05,Boulangerie conventionnée,9,1,5400.71,4644.61,10.0
+F05,Boulangerie conventionnée,10,1,4909.74,4222.38,10.0
+F05,Boulangerie conventionnée,11,1,4909.74,4222.38,10.0
+F05,Boulangerie conventionnée,12,1,5155.23,4433.5,10.0
+F07,Fournisseur hygiène,2,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,3,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,5,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,6,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,7,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,8,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,9,1,214.5,1308.48,40.0
+F07,Fournisseur hygiène,10,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,11,1,196.08,1196.06,40.0
+F07,Fournisseur hygiène,12,1,196.08,1196.06,40.0

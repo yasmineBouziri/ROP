@@ -1,0 +1,2 @@
+{"nom": "m3_normes_renforcees", "description": "Normes renforcées : protéines +15 %, fer +20 %, calcium +10 % (croissance)",
+ "module_3": {"coef_normes": {"prot": 1.15, "fe": 1.2, "ca": 1.1}}}

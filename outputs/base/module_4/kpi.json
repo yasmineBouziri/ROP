@@ -1,0 +1,99 @@
+{
+  "status": "OPTIMAL",
+  "kpi": [
+    {
+      "nom": "cout_total_achats",
+      "valeur": 626032.52,
+      "unite": "DT",
+      "description": "Achats + coûts fixes de commande sur l'horizon"
+    },
+    {
+      "nom": "cout_base",
+      "valeur": 971058.53,
+      "unite": "DT",
+      "description": "Coût de la solution de base « toujours le moins cher »"
+    },
+    {
+      "nom": "economie_vs_base",
+      "valeur": 35.5,
+      "unite": "%",
+      "description": "Économie par rapport à la solution de base"
+    },
+    {
+      "nom": "nb_commandes",
+      "valeur": 70,
+      "unite": "commandes",
+      "description": "Commandes passées (base : 120)"
+    },
+    {
+      "nom": "remises_obtenues",
+      "valeur": 70103.36,
+      "unite": "DT",
+      "description": "Économie due aux paliers de prix atteints"
+    },
+    {
+      "nom": "taux_couverture",
+      "valeur": 85.88,
+      "unite": "%",
+      "description": "Part de la demande nette couverte par les achats"
+    },
+    {
+      "nom": "rupture_totale",
+      "valeur": 57389.1,
+      "unite": "kg",
+      "description": "Demande non couverte"
+    },
+    {
+      "nom": "budget_utilise",
+      "valeur": 100.0,
+      "unite": "%",
+      "description": "Dépense / budget de l'horizon"
+    },
+    {
+      "nom": "depassement_budget_base",
+      "valeur": 345026.03,
+      "unite": "DT",
+      "description": "Dépassement du budget de l'horizon par la solution de base"
+    },
+    {
+      "nom": "mois_budget_sature",
+      "valeur": 1,
+      "unite": "mois",
+      "description": "Mois où la contrainte de budget est atteinte"
+    },
+    {
+      "nom": "nb_fournisseurs_actifs",
+      "valeur": 6,
+      "unite": "fournisseurs",
+      "description": "Fournisseurs utilisés au moins une fois"
+    },
+    {
+      "nom": "part_dons",
+      "valeur": 0.54,
+      "unite": "%",
+      "description": "Part de la demande couverte par les dons"
+    }
+  ],
+  "meta": {
+    "temps_resolution_s": 1.253,
+    "objectif": 1461016.06,
+    "borne_inf": 1461005.68,
+    "gap": 7e-06,
+    "type_modele": "PLM",
+    "nb_variables": 1236,
+    "nb_binaires": 444,
+    "nb_contraintes": 1524,
+    "avertissements": [],
+    "sources": {
+      "demande": "data\\module_4\\factice\\demande.csv",
+      "affectation": "data\\module_4\\factice\\affectation.csv",
+      "menus": "outputs\\base\\module_3\\menus.csv",
+      "produits": "data\\master\\produits.csv",
+      "fournisseurs": "data\\module_4\\fournisseurs.csv",
+      "prix": "data\\module_4\\prix.csv",
+      "capacites": "data\\module_4\\capacites.csv",
+      "dons": "data\\module_4\\dons.csv",
+      "budget": "data\\module_4\\budget.csv"
+    }
+  }
+}
