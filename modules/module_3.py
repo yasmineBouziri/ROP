@@ -368,16 +368,11 @@ def _echec(statut: str, message: str, t0: float) -> dict:
 
 # =========================================================================== sauvegarde
 def sauvegarder_sorties(resultat: dict, racine: str | Path | None = None, scenario: str = "base") -> Path:
-    """Écrit outputs/<scenario>/module_3/*.csv (+ kpi.json). Seul M3 écrit dans ce dossier."""
+    """Écrit la sortie du contrat : outputs/<scenario>/module_3/menus.csv. Seul M3 écrit dans ce dossier."""
     racine = Path(racine) if racine else RACINE_PROJET
     dossier = racine / "outputs" / scenario / NOM_MODULE
     dossier.mkdir(parents=True, exist_ok=True)
-    for nom, df in resultat["resultats"].items():
-        df.to_csv(dossier / f"{nom}.csv", index=False, encoding="utf-8")
-    with open(dossier / "kpi.json", "w", encoding="utf-8") as f:
-        json.dump({"status": resultat["status"], "kpi": resultat["kpi"],
-                   "meta": {k: v for k, v in resultat["meta"].items() if k != "parametres"}},
-                  f, ensure_ascii=False, indent=2, default=str)
+    resultat["resultats"]["menus"].to_csv(dossier / "menus.csv", index=False, encoding="utf-8")
     return dossier
 
 

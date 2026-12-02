@@ -295,7 +295,7 @@ def run(entrees: dict, params: dict | None = None) -> dict:
     achats["quantite_kg"] = (achats["quantite_kg"] * achats["part"]).round(2)
     achats["cout_dt"] = (achats["cout_dt"] * achats["part"]).round(2)
     achats = achats[achats["quantite_kg"] > 0][["fournisseur_id", "site_id", "produit_id", "periode", "quantite_kg",
-                                                  "cout_dt", "palier", "prix_unitaire_dt"]].sort_values(
+                                                  "cout_dt"]].sort_values(
         ["periode", "fournisseur_id", "produit_id", "site_id"]).reset_index(drop=True)
     if (dem["site_id"] == "NON_AFFECTE").any():
         dt["avert"].append("villages sans site dans affectation.csv : achats marqués NON_AFFECTE")
@@ -379,16 +379,11 @@ def _echec(statut: str, message: str, t0: float) -> dict:
 
 # =========================================================================== sauvegarde
 def sauvegarder_sorties(resultat: dict, racine: str | Path | None = None, scenario: str = "base") -> Path:
-    """Écrit outputs/<scenario>/module_4/*.csv (+ kpi.json). Seul M4 écrit dans ce dossier."""
+    """Écrit la sortie du contrat : outputs/<scenario>/module_4/achats.csv. Seul M4 écrit dans ce dossier."""
     racine = Path(racine) if racine else RACINE_PROJET
     dossier = racine / "outputs" / scenario / NOM_MODULE
     dossier.mkdir(parents=True, exist_ok=True)
-    for nom, df in resultat["resultats"].items():
-        df.to_csv(dossier / f"{nom}.csv", index=False, encoding="utf-8")
-    with open(dossier / "kpi.json", "w", encoding="utf-8") as f:
-        json.dump({"status": resultat["status"], "kpi": resultat["kpi"],
-                   "meta": {k: v for k, v in resultat["meta"].items() if k != "parametres"}},
-                  f, ensure_ascii=False, indent=2, default=str)
+    resultat["resultats"]["achats"].to_csv(dossier / "achats.csv", index=False, encoding="utf-8")
     return dossier
 
 

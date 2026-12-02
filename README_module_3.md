@@ -48,16 +48,14 @@ module_3.sauvegarder_sorties(res, ".", "base")
 | `periodes` | None | sous-ensemble de mois |
 | `time_limit`, `mip_gap` | 60, 0 | réglages du solveur (`mip_gap` sans effet : modèle continu) |
 
-## Sorties (`outputs/<scenario>/module_3/`)
+## Sortie (`outputs/<scenario>/module_3/`)
 
 | Fichier | Colonnes | Lu par |
 |---|---|---|
 | **menus.csv** (contrat) | tranche_age, produit_id, kg_par_enfant_jour | M2, M4 |
-| menus_par_periode.csv | tranche_age, produit_id, periode, kg_par_enfant_jour, cout_dt_jour | tableau de bord |
-| apports.csv | tranche_age, nutriment, apport, apport_base, min, max, couverture_pct, couverture_base_pct | IHM |
-| couts_menus.csv | tranche_age, periode, cout_opt_dt_jour, cout_base_dt_jour | IHM |
-| prix_marginaux.csv | tranche_age, nutriment, prix_marginal_dt, mois_contrainte_active | IHM, rapport |
-| kpi.json | statut, KPI, méta-données | tableau de bord |
+
+Les KPI, les données des graphiques et les tableaux de détail (apports, coûts par mois, prix marginaux) sont
+retournés par `run()` et affichés dans l'IHM ; ils ne sont pas écrits en fichiers.
 
 `menus.csv` est le menu **moyen sur l'année** : comme toutes les contraintes sont linéaires et identiques chaque
 mois, la moyenne de menus réalisables reste réalisable.

@@ -48,20 +48,15 @@ module_4.sauvegarder_sorties(res, ".", "base")
 | `fournisseurs_exclus` | [] | fournisseurs indisponibles |
 | `time_limit`, `mip_gap` | 60, 1e-5 | réglages du solveur |
 
-## Sorties (`outputs/<scenario>/module_4/`)
+## Sortie (`outputs/<scenario>/module_4/`)
 
 | Fichier | Colonnes | Lu par |
 |---|---|---|
-| **achats.csv** (contrat) | fournisseur_id, site_id, produit_id, periode, quantite_kg, cout_dt (+ palier, prix_unitaire_dt) | M5 |
-| commandes.csv | fournisseur_id, nom, periode, nb_produits, quantite_kg, cout_dt | IHM |
-| couverture.csv | produit_id, periode, demande_kg, dons_kg, achats_kg, surplus_kg | M5, IHM |
-| budget_suivi.csv | periode, budget_dt, depense_dt, depense_base_dt | IHM |
-| achats_base.csv | solution de base | rapport |
-| kpi.json | statut, KPI, méta-données | tableau de bord |
+| **achats.csv** (contrat) | fournisseur_id, site_id, produit_id, periode, quantite_kg, cout_dt | M5 |
 
 `site_id` : chaque achat est réparti entre les sites au prorata de la demande des villages affectés à chaque site
-(`affectation.csv` de M1). `surplus_kg` > 0 signale un achat volontairement supérieur au besoin pour obtenir un
-palier : c'est à M5 de le stocker.
+(`affectation.csv` de M1). Les KPI, les données des graphiques et les tableaux de détail (commandes, couverture,
+suivi du budget, solution de base) sont retournés par `run()` et affichés dans l'IHM ; ils ne sont pas écrits en fichiers.
 
 ## Résultat du scénario de base
 

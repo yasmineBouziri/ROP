@@ -35,7 +35,7 @@ def test_petit_cas_a_la_main():
     assert r["status"] == "OPTIMAL"
     assert r["meta"]["objectif"] == pytest.approx(1680.0, abs=1e-4)
     a = r["resultats"]["achats"]
-    assert a["fournisseur_id"].tolist() == ["FA"] and a["palier"].tolist() == [2]
+    assert a["fournisseur_id"].tolist() == ["FA"]
     assert a["quantite_kg"].sum() == pytest.approx(1200.0, abs=1e-2)
     kpi = {k["nom"]: k["valeur"] for k in r["kpi"]}
     assert kpi["cout_base"] == pytest.approx(1800.0, abs=1e-4)
