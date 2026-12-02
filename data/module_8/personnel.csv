@@ -1,0 +1,12 @@
+personne_id,nom,role,competence,heures_max,cout_h,dispo_debut_h,dispo_fin_h
+PER01,Karim Ben Ali,chauffeur,permis_poids_lourd,8.0,15.0,07:00,18:00
+PER02,Sami Trabelsi,chauffeur,permis_poids_lourd,8.0,16.5,07:00,18:00
+PER03,Nizar Mansouri,chauffeur,permis_poids_lourd,6.0,14.0,07:00,13:30
+PER04,Walid Gharbi,chauffeur,permis_poids_lourd,6.0,17.0,12:00,18:30
+PER05,Amira Bouazizi,logisticien,gestion_stock,8.0,12.0,07:00,18:00
+PER06,Youssef Khelifi,logisticien,gestion_stock,8.0,13.5,07:00,18:00
+PER07,Ines Jaziri,logisticien,gestion_stock,8.0,11.5,07:00,18:00
+PER08,Meriem Haddad,benevole,aide_livraison,8.0,3.0,07:00,18:00
+PER09,Omar Chaabane,benevole,aide_livraison,8.0,3.5,07:00,18:30
+PER10,Salma Dridi,benevole,aide_livraison,8.0,4.0,07:00,18:30
+PER11,Hichem Ayari,chauffeur,permis_poids_lourd,8.0,18.0,07:00,18:30
