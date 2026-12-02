@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.coverage
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Configuration locale
+.env
+.env.*
+!.env.example
+
+# Licences Gurobi
+gurobi.lic
+*.lic
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Résultats générés
+outputs/*
+!outputs/**/
+!outputs/**/.gitkeep
+
+# Fichiers système
+.DS_Store
+Thumbs.db
