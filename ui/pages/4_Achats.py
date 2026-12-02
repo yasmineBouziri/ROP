@@ -55,8 +55,7 @@ st.markdown(f"## Module 4 · Achats et choix des fournisseurs "
             f"<span style='background:#F3E5F5;color:{VIOLET};padding:2px 10px;border-radius:8px;font-size:14px'>PLM</span>",
             unsafe_allow_html=True)
 st.caption("Chez qui acheter, combien et quand, pour couvrir la demande (moins les dons) au moindre coût, avec remises "
-           "par palier, coûts de commande, minimums, capacités, délais des produits frais et budget mensuel. "
-           "Sortie : achats.csv, lue par M5.")
+           "par palier, capacités des fournisseurs et budget mensuel. Sortie : achats.csv, lue par M5.")
 
 scns = scenarios_disponibles()
 nom_scn = st.selectbox("Scénario", list(scns), format_func=lambda k: f"{k} — {scns[k].get('description', '')}"[:80])
@@ -84,7 +83,7 @@ with st.expander("① Données (fichiers par défaut, sorties des autres modules
 
 # ------------------------------------------------------------------------------------------- 2. hypothèses
 st.markdown("#### ② Choisir les hypothèses")
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3 = st.columns(3)
 with c1:
     coef_prix = st.slider("Prix des denrées (%)", -30, 50, int(round(100 * (scn.get("prix_denrees", 1.0) - 1))), 5)
     coef_budget = st.slider("Budget (%)", -50, 50, int(round(100 * (scn.get("budget", 1.0) * pm.get("coef_budget", 1.0) - 1))), 5)
@@ -93,34 +92,16 @@ with c2:
                          help="À utiliser seulement si M4 tourne seul : la demande de M2 inclut déjà le scénario.")
     coef_dons = st.slider("Dons en nature (%)", -100, 200, int(round(100 * (pm.get("coef_dons", 1.0) - 1))), 10)
 with c3:
-    report = st.toggle("Report du budget non dépensé", value=pm.get("report_budget", True))
-    rupture = st.toggle("Autoriser une couverture partielle", value=pm.get("autoriser_rupture", True),
-                        help="Désactivé : toute la demande doit être couverte, sinon le problème est infaisable.")
-    delai = st.slider("Délai max produits frais (jours)", 0, 7, int(pm.get("delai_max_frais_j", 3)))
-with c4:
     noms_f = entrees["fournisseurs"].set_index("fournisseur_id")["nom"].to_dict()
     exclus = st.multiselect("Fournisseurs indisponibles", list(noms_f), default=pm.get("fournisseurs_exclus", []),
                             format_func=lambda f: f"{f} {noms_f[f]}")
-    divers = st.checkbox("Diversifier (part max par fournisseur)", value=pm.get("part_max_fournisseur") is not None)
-    part = st.slider("Part max d'un fournisseur sur un produit (%)", 40, 100, int(100 * (pm.get("part_max_fournisseur") or 0.7)),
-                     5, disabled=not divers)
-
-with st.expander("Priorités en cas de budget insuffisant et réglages du solveur"):
-    prio = pd.DataFrame(list(m4.PARAMS_DEFAUT["priorite_rupture"].items()), columns=["famille", "priorite"])
-    st.caption("Coût d'1 kg non couvert = priorité x prix de référence. Plus la priorité est basse, "
-               "plus la famille est rationnée en premier quand le budget manque.")
-    prio = st.data_editor(prio, hide_index=True, width="stretch")
     s1, s2 = st.columns(2)
     time_limit = s1.number_input("Limite de temps (s)", 5, 600, 60, 5)
-    mip_gap = s2.number_input("Écart d'optimalité toléré (mip_gap)", 0.0, 0.1, 1e-5, 1e-5, format="%.5f")
+    mip_gap = s2.number_input("mip_gap", 0.0, 0.1, 1e-5, 1e-5, format="%.5f")
 
 params = {
     "prix_denrees": 1 + coef_prix / 100, "coef_budget": 1 + coef_budget / 100, "coef_demande": 1 + coef_dem / 100,
-    "coef_dons": 1 + coef_dons / 100, "report_budget": report, "autoriser_rupture": rupture,
-    "delai_max_frais_j": delai, "fournisseurs_exclus": exclus,
-    "part_max_fournisseur": part / 100 if divers else None,
-    "priorite_rupture": dict(zip(prio["famille"], prio["priorite"].astype(float))),
-    "time_limit": time_limit, "mip_gap": mip_gap,
+    "coef_dons": 1 + coef_dons / 100, "fournisseurs_exclus": exclus, "time_limit": time_limit, "mip_gap": mip_gap,
 }
 
 b1, b2, _ = st.columns([1, 1, 3])
@@ -157,16 +138,13 @@ st.markdown(f"#### ③ Résultats — scénario « {nom_res} » "
             f"{meta['nb_binaires']} binaires</span>", unsafe_allow_html=True)
 for a in meta.get("avertissements", []):
     st.warning(a)
-m1, m2, m3c, m4c, m5c = st.columns(5)
+m1, m2, m3c, m4c = st.columns(4)
 m1.metric("Coût total des achats", f"{k['cout_total_achats']:,.0f} DT".replace(",", " "),
           f"-{k['economie_vs_base']} % vs « toujours le moins cher »", delta_color="inverse")
 m2.metric("Remises obtenues", f"{k['remises_obtenues']:,.0f} DT".replace(",", " "))
-m3c.metric("Couverture de la demande", f"{k['taux_couverture']} %", f"{k['rupture_totale']:,.0f} kg non couverts".replace(",", " "),
-           delta_color="off")
-m4c.metric("Budget utilisé", f"{k['budget_utilise']} %", f"{k['mois_budget_sature']} mois saturés", delta_color="off")
-m5c.metric("Commandes / fournisseurs", f"{k['nb_commandes']} / {k['nb_fournisseurs_actifs']}")
-if k.get("depassement_budget_base", 0) > 0:
-    st.caption(f"La solution de base dépasserait le budget de {k['depassement_budget_base']:,.0f} DT sur l'année.".replace(",", " "))
+m3c.metric("Budget utilisé", f"{k['budget_utilise']} %",
+           f"base hors budget : {k['mois_base_hors_budget']} mois", delta_color="off")
+m4c.metric("Fournisseurs utilisés", k["nb_fournisseurs_actifs"])
 
 g = res["graphiques"]
 c1, c2 = st.columns([3, 2])
@@ -185,18 +163,18 @@ with c2:
 c1, c2 = st.columns(2)
 with c1:
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=bs["periode"], y=bs["budget_cumule_dt"], name="Budget cumulé", line=dict(color="black", dash="dash")))
-    fig.add_trace(go.Scatter(x=bs["periode"], y=bs["depense_cumulee_dt"], name="Dépense optimisée", line=dict(color=VIOLET)))
-    fig.add_trace(go.Scatter(x=bs["periode"], y=bs["depense_base_dt"].cumsum(), name="Toujours le moins cher",
+    fig.add_trace(go.Scatter(x=bs["periode"], y=bs["budget_dt"], name="Budget", line=dict(color="black", dash="dash")))
+    fig.add_trace(go.Scatter(x=bs["periode"], y=bs["depense_dt"], name="Dépense optimisée", line=dict(color=VIOLET)))
+    fig.add_trace(go.Scatter(x=bs["periode"], y=bs["depense_base_dt"], name="Toujours le moins cher",
                              line=dict(color=ORANGE)))
-    fig.update_layout(title="Budget et dépenses cumulés (DT)", xaxis_title="Mois")
+    fig.update_layout(title="Budget et dépenses par mois (DT)", xaxis_title="Mois")
     st.plotly_chart(fig, width="stretch")
 with c2:
-    cv = g["couverture"]["data"].melt(id_vars="produit_id", value_vars=["dons_kg", "achats_kg", "rupture_kg"],
+    cv = g["couverture"]["data"].melt(id_vars="produit_id", value_vars=["dons_kg", "achats_kg"],
                                       var_name="origine", value_name="kg")
-    cv["origine"] = cv["origine"].map({"dons_kg": "Dons", "achats_kg": "Achats", "rupture_kg": "Non couvert"})
-    st.plotly_chart(px.bar(cv, x="produit_id", y="kg", color="origine", title="Couverture de la demande par produit (année)",
-                           color_discrete_map={"Dons": "#43A047", "Achats": BLEU, "Non couvert": "#E53935"},
+    cv["origine"] = cv["origine"].map({"dons_kg": "Dons", "achats_kg": "Achats"})
+    st.plotly_chart(px.bar(cv, x="produit_id", y="kg", color="origine", title="Origine des quantités par produit (année)",
+                           color_discrete_map={"Dons": "#43A047", "Achats": BLEU},
                            labels={"produit_id": "Produit"}), width="stretch")
 
 t1, t2, t3 = st.tabs(["Commandes", "Achats par site (achats.csv)", "Couverture détaillée"])
@@ -213,10 +191,9 @@ d2.download_button("Exporter en Excel", export_excel(res), "M4_achats_resultats.
 hist = st.session_state["m4_historique"]
 if len(hist) >= 2:
     st.markdown("#### ④ Comparaison des scénarios résolus")
-    comp = pd.DataFrame(hist).T[["cout_total_achats", "economie_vs_base", "taux_couverture", "rupture_totale",
-                                  "budget_utilise", "nb_fournisseurs_actifs"]]
-    comp.columns = ["Coût total (DT)", "Économie vs base (%)", "Couverture (%)", "Non couvert (kg)", "Budget utilisé (%)",
-                    "Fournisseurs"]
+    comp = pd.DataFrame(hist).T[["cout_total_achats", "economie_vs_base", "remises_obtenues", "budget_utilise",
+                                  "nb_fournisseurs_actifs"]]
+    comp.columns = ["Coût total (DT)", "Économie vs base (%)", "Remises (DT)", "Budget utilisé (%)", "Fournisseurs"]
     st.plotly_chart(px.bar(comp.reset_index(), x="Coût total (DT)", y="index", orientation="h", text_auto=",.0f",
                            labels={"index": ""}, color_discrete_sequence=[VIOLET]), width="stretch")
     st.dataframe(comp, width="stretch")

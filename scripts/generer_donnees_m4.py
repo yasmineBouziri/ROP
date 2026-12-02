@@ -51,17 +51,17 @@ pd.DataFrame([(v, s, "S01" if s != "S01" else "S02") for v, s in aff.items()],
 # Deux logiques s'opposent : des fournisseurs locaux moins chers « au catalogue » mais limités en capacité,
 # et des grossistes / industriels plus chers au départ mais avec de fortes remises au volume.
 fournisseurs = pd.DataFrame([
-    ("F01", "Grossiste alimentaire (Tunis)", "grossiste", 150, 4, 800),
-    ("F02", "Marché de gros (Bir El Kassâa)", "marche_gros", 60, 1, 300),
-    ("F03", "Centrale laitière", "industriel", 120, 2, 1000),
-    ("F04", "Producteur avicole", "producteur", 50, 2, 150),
-    ("F05", "Boulangerie conventionnée", "boulangerie", 10, 0, 30),
-    ("F06", "Supermarché de proximité", "detaillant", 15, 1, 0),
-    ("F07", "Fournisseur hygiène", "specialiste", 40, 7, 100),
-    ("F08", "Épicerie de gros locale", "grossiste_local", 25, 2, 200),
-    ("F09", "Producteurs locaux (circuit court)", "producteur", 20, 1, 100),
-    ("F10", "Coopérative laitière régionale", "cooperative", 30, 1, 500),
-], columns=["fournisseur_id", "nom", "type", "cout_commande", "delai_j", "min_commande_kg"])
+    ("F01", "Grossiste alimentaire (Tunis)", "grossiste"),
+    ("F02", "Marché de gros (Bir El Kassâa)", "marche_gros"),
+    ("F03", "Centrale laitière", "industriel"),
+    ("F04", "Producteur avicole", "producteur"),
+    ("F05", "Boulangerie conventionnée", "boulangerie"),
+    ("F06", "Supermarché de proximité", "detaillant"),
+    ("F07", "Fournisseur hygiène", "specialiste"),
+    ("F08", "Épicerie de gros locale", "grossiste_local"),
+    ("F09", "Producteurs locaux (circuit court)", "producteur"),
+    ("F10", "Coopérative laitière régionale", "cooperative"),
+], columns=["fournisseur_id", "nom", "type"])
 fournisseurs.to_csv(M4 / "fournisseurs.csv", index=False, encoding="utf-8")
 
 # ---------------------------------------------------------------- prix avec paliers (remise sur toutes les unités)
@@ -113,7 +113,7 @@ CAP = {("F01", "P01"): 6000, ("F01", "P02"): 4000, ("F01", "P05"): 1500, ("F01",
        ("F09", "P13"): 2000, ("F09", "P14"): 1500, ("F09", "P09"): 200,
        ("F10", "P07"): 5000, ("F10", "P08"): 400}
 for p in ["P%02d" % i for i in range(1, 16)]:
-    CAP[("F06", p)] = 2000 if p == "P07" else 500
+    CAP[("F06", p)] = 3000          # supermarché : cher mais disponible, fournisseur de secours
 pd.DataFrame([(f, p, c) for (f, p), c in CAP.items()], columns=["fournisseur_id", "produit_id", "capacite_kg_mois"]).to_csv(
     M4 / "capacites.csv", index=False, encoding="utf-8")
 
@@ -123,10 +123,10 @@ DONS = [("P01", 2, 300), ("P01", 3, 500), ("P12", 3, 100), ("P07", 3, 500), ("P0
 pd.DataFrame(DONS, columns=["produit_id", "periode", "quantite_kg"]).to_csv(M4 / "dons.csv", index=False, encoding="utf-8")
 
 # ---------------------------------------------------------------- budget mensuel
-# Hypothèse : budget prévisionnel = 68 700 DT x facteur saisonnier de la demande (≈ 0,8 % au-dessus du coût
-# optimal annuel). Il est juste : en juillet-août la dépense optimale dépasse le budget du mois, le report du
-# budget non dépensé des mois précédents est donc nécessaire.
-pd.DataFrame({"periode": list(SAISON), "budget_dt": [round(68_700 * f, -1) for f in SAISON.values()]}).to_csv(
+# Hypothèse : budget prévisionnel = 59 500 DT x facteur saisonnier de la demande, soit environ 8 % au-dessus du coût
+# optimal de chaque mois : un fournisseur indisponible (+6,6 %) reste finançable, une inflation de 10 % le rend
+# insuffisant (cas infaisable).
+pd.DataFrame({"periode": list(SAISON), "budget_dt": [round(59_500 * f, -1) for f in SAISON.values()]}).to_csv(
     M4 / "budget.csv", index=False, encoding="utf-8")
 
 print("Données M4 écrites dans", M4)

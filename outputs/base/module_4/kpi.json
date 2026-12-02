@@ -3,86 +3,61 @@
   "kpi": [
     {
       "nom": "cout_total_achats",
-      "valeur": 626032.52,
+      "valeur": 662001.18,
       "unite": "DT",
-      "description": "Achats + coûts fixes de commande sur l'horizon"
+      "description": "Coût des achats sur l'horizon"
     },
     {
       "nom": "cout_base",
-      "valeur": 971058.53,
+      "valeur": 694131.7,
       "unite": "DT",
       "description": "Coût de la solution de base « toujours le moins cher »"
     },
     {
       "nom": "economie_vs_base",
-      "valeur": 35.5,
+      "valeur": 4.6,
       "unite": "%",
       "description": "Économie par rapport à la solution de base"
     },
     {
-      "nom": "nb_commandes",
-      "valeur": 70,
-      "unite": "commandes",
-      "description": "Commandes passées (base : 120)"
-    },
-    {
       "nom": "remises_obtenues",
-      "valeur": 70103.36,
+      "valeur": 66180.37,
       "unite": "DT",
       "description": "Économie due aux paliers de prix atteints"
     },
     {
-      "nom": "taux_couverture",
-      "valeur": 85.88,
-      "unite": "%",
-      "description": "Part de la demande nette couverte par les achats"
-    },
-    {
-      "nom": "rupture_totale",
-      "valeur": 57389.1,
-      "unite": "kg",
-      "description": "Demande non couverte"
-    },
-    {
       "nom": "budget_utilise",
-      "valeur": 100.0,
+      "valeur": 91.6,
       "unite": "%",
       "description": "Dépense / budget de l'horizon"
     },
     {
-      "nom": "depassement_budget_base",
-      "valeur": 345026.03,
-      "unite": "DT",
-      "description": "Dépassement du budget de l'horizon par la solution de base"
-    },
-    {
-      "nom": "mois_budget_sature",
-      "valeur": 1,
+      "nom": "mois_base_hors_budget",
+      "valeur": 0,
       "unite": "mois",
-      "description": "Mois où la contrainte de budget est atteinte"
+      "description": "Mois où la solution de base dépasserait le budget"
     },
     {
       "nom": "nb_fournisseurs_actifs",
-      "valeur": 6,
+      "valeur": 8,
       "unite": "fournisseurs",
       "description": "Fournisseurs utilisés au moins une fois"
     },
     {
       "nom": "part_dons",
-      "valeur": 0.54,
+      "valeur": 0.69,
       "unite": "%",
       "description": "Part de la demande couverte par les dons"
     }
   ],
   "meta": {
-    "temps_resolution_s": 1.253,
-    "objectif": 1461016.06,
-    "borne_inf": 1461005.68,
-    "gap": 7e-06,
+    "temps_resolution_s": 0.246,
+    "objectif": 662001.15,
+    "gap": 0.0,
     "type_modele": "PLM",
-    "nb_variables": 1236,
-    "nb_binaires": 444,
-    "nb_contraintes": 1524,
+    "nb_variables": 792,
+    "nb_binaires": 276,
+    "nb_contraintes": 792,
     "avertissements": [],
     "sources": {
       "demande": "data\\module_4\\factice\\demande.csv",

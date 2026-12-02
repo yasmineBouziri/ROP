@@ -1,2 +1,0 @@
-{"nom": "m4_budget_reduit_sans_report", "description": "Budget -5 % et pas de report du budget d'un mois sur l'autre",
- "module_4": {"coef_budget": 0.95, "report_budget": false}}

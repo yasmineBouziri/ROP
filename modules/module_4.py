@@ -1,8 +1,16 @@
 """M4 — Achats et choix des fournisseurs (programmation linéaire mixte, PLM).
 
 Question métier : chez quel fournisseur acheter chaque produit, chaque mois, et en quelle quantité, pour couvrir
-la demande (nette des dons) au moindre coût, en tenant compte des remises par palier, des coûts fixes de commande,
-des minimums de commande, des capacités, des délais (produits frais) et du budget mensuel ?
+la demande (moins les dons) au moindre coût, en profitant des remises par palier et sans dépasser le budget ?
+
+Modèle (volontairement simple) :
+    variables   q[f,p,k,t] >= 0 : kg du produit p achetés chez f au palier de prix k, le mois t
+                y[f,p,k,t] in {0,1} : 1 si on utilise le palier k (offres avec remise)
+    objectif    min somme des prix x quantités
+    C1          achats + dons >= demande                       (couvrir les besoins)
+    C2          quantité achetée chez f <= capacité de f        (borne des variables)
+    C3          palier : seuil_k * y <= q_k <= seuil_k+1 * y, et un seul palier par produit
+    C4          dépense du mois <= budget du mois
 
 Interface commune (cadrage) :
     ENTREES                      fichiers et colonnes lus par le module
@@ -46,13 +54,13 @@ ENTREES = {
     },
     "produits": {
         "source": "data/master/produits.csv",
-        "colonnes": ["produit_id", "nom", "famille", "besoin_froid"],
-        "description": "Référentiel commun : famille et besoin de froid (produits périssables).",
+        "colonnes": ["produit_id", "nom", "famille"],
+        "description": "Référentiel commun : famille (alimentaire ou non) des produits.",
     },
     "fournisseurs": {
         "source": "data/module_4/fournisseurs.csv",
-        "colonnes": ["fournisseur_id", "nom", "cout_commande", "delai_j", "min_commande_kg"],
-        "description": "Coût fixe par commande (DT), délai de livraison (jours), minimum de commande (kg).",
+        "colonnes": ["fournisseur_id", "nom"],
+        "description": "Liste des fournisseurs.",
     },
     "prix": {
         "source": "data/module_4/prix.csv",
@@ -85,18 +93,8 @@ PARAMS_DEFAUT = {
     "coef_budget": 1.0,
     "coef_demande": 1.0,            # la hausse de demande du scénario est déjà appliquée par M2 : 1.0 par défaut
     "coef_dons": 1.0,
-    "report_budget": True,          # le budget non dépensé d'un mois reste disponible les mois suivants
-    "autoriser_rupture": True,      # False : toute la demande doit être couverte (sinon infaisable)
-    "priorite_rupture": {"cereales": 5, "laitiers": 5, "legumineuses": 4, "proteines_animales": 4,
-                         "legumes": 3.5, "matieres_grasses": 3, "fruits": 2.5, "hygiene": 3.5, "autre": 3},
-                                    # coût d'1 kg non couvert = priorité x prix de référence du produit
-                                    # (une famille de priorité basse est rationnée en premier si le budget manque)
-    "delai_max_frais_j": 3,         # un produit périssable ne peut venir d'un fournisseur plus lent
-    "surplus_max": {"perissable": 0.05, "sec": 0.25},   # achat max au-delà du besoin (pour atteindre un palier)
-    "part_max_fournisseur": None,   # ex. 0.7 : aucun fournisseur > 70 % d'un produit (diversification)
     "fournisseurs_exclus": [],      # ex. ["F01"] : fournisseur indisponible
     "familles_non_alimentaires": ["hygiene", "scolaire", "sante"],
-    "familles_perissables": ["legumes", "fruits", "laitiers", "proteines_animales"],
     "verbose": False,
 }
 
@@ -120,7 +118,8 @@ def charger_entrees(racine: str | Path | None = None, scenario: str = "base",
                 if spec.get("facultatif"):
                     continue
                 raise FileNotFoundError(f"[M4] entrée '{nom}' introuvable : {chemin}")
-            df, sources[nom] = pd.read_csv(chemin, encoding="utf-8"), str(chemin.relative_to(racine) if chemin.is_relative_to(racine) else chemin)
+            df = pd.read_csv(chemin, encoding="utf-8")
+            sources[nom] = str(chemin.relative_to(racine)) if chemin.is_relative_to(racine) else str(chemin)
         manquantes = [c for c in spec["colonnes"] if c not in df.columns]
         if manquantes:
             raise ValueError(f"[M4] entrée '{nom}' : colonnes manquantes {manquantes}")
@@ -133,8 +132,7 @@ def charger_entrees(racine: str | Path | None = None, scenario: str = "base",
 def _preparer(entrees: dict, p: dict) -> dict:
     prod = entrees["produits"].set_index("produit_id")
     four = entrees["fournisseurs"].set_index("fournisseur_id")
-    exclus = set(p["fournisseurs_exclus"])
-    F = [f for f in four.index if f not in exclus]
+    F = [f for f in four.index if f not in set(p["fournisseurs_exclus"])]
 
     dem = entrees["demande"].copy()
     dem["quantite_kg"] *= float(p["coef_demande"])
@@ -143,152 +141,97 @@ def _preparer(entrees: dict, p: dict) -> dict:
     P = sorted(dem["produit_id"].unique())
     avert = [f"produit {x} absent de produits.csv" for x in P if x not in prod.index]
 
-    dons = entrees["dons"].groupby(["produit_id", "periode"])["quantite_kg"].sum() * float(p["coef_dons"])
-    dons = dons.to_dict()
-
-    def perissable(x):
-        if x not in prod.index:
-            return False
-        return bool(int(prod.at[x, "besoin_froid"])) or prod.at[x, "famille"] in p["familles_perissables"]
+    dons = (entrees["dons"].groupby(["produit_id", "periode"])["quantite_kg"].sum() * float(p["coef_dons"])).to_dict()
+    besoin = {(x, t): max(0.0, D.get((x, t), 0.0) - dons.get((x, t), 0.0)) for x in P for t in T}   # demande - dons
 
     def alimentaire(x):
         return x not in prod.index or prod.at[x, "famille"] not in p["familles_non_alimentaires"]
-
-    besoin, maxi = {}, {}
-    for x in P:
-        s = p["surplus_max"]["perissable" if perissable(x) else "sec"]
-        for t in T:
-            d, g = D.get((x, t), 0.0), dons.get((x, t), 0.0)
-            besoin[x, t] = max(0.0, d - g)
-            maxi[x, t] = max(0.0, d * (1 + s) - g)
 
     cap = entrees["capacites"].set_index(["fournisseur_id", "produit_id"])["capacite_kg_mois"].to_dict()
     coef_alim = float(p["prix_denrees"]) * float(p["coef_prix"])
     coef_autre = float(p["coef_prix"])
     paliers = {}   # (f, x) -> liste triée de (k, qmin, prix)
     for (f, x), g in entrees["prix"].groupby(["fournisseur_id", "produit_id"]):
-        if f not in F or x not in P:
-            continue
-        if perissable(x) and float(four.at[f, "delai_j"]) > float(p["delai_max_frais_j"]):
-            continue                                     # (C8) délai trop long pour un produit frais
-        coef = coef_alim if alimentaire(x) else coef_autre
-        g = g.sort_values("qmin")
-        paliers[f, x] = [(int(r.palier), float(r.qmin), float(r.prix_unitaire) * coef) for r in g.itertuples()]
+        if f in F and x in P:
+            coef = coef_alim if alimentaire(x) else coef_autre
+            g = g.sort_values("qmin")
+            paliers[f, x] = [(int(r.palier), float(r.qmin), float(r.prix_unitaire) * coef) for r in g.itertuples()]
 
     for x in P:
         if not any((f, x) in paliers for f in F) and any(besoin[x, t] > 0 for t in T):
-            avert.append(f"aucun fournisseur éligible pour {x}")
+            avert.append(f"aucun fournisseur pour {x}")
+    menus = entrees.get("menus")
+    if menus is not None:
+        for x in sorted(set(menus["produit_id"])):
+            if not any((f, x) in paliers for f in F):
+                avert.append(f"denrée du menu {x} sans fournisseur")
 
     bud = entrees["budget"].set_index("periode")["budget_dt"].to_dict()
     coef_b = float(p["budget"]) * float(p["coef_budget"])
     B = {t: float(bud.get(t, 0.0)) * coef_b for t in T}
 
-    menus = entrees.get("menus")
-    if menus is not None:
-        for x in sorted(set(menus["produit_id"])):
-            if not any((f, x) in paliers for f in F):
-                avert.append(f"denrée du menu {x} sans fournisseur éligible")
-
-    # prix de référence = plus petit prix catalogue (palier 1) du produit, tous fournisseurs confondus
-    cat = entrees["prix"].sort_values("qmin").groupby(["fournisseur_id", "produit_id"]).first().reset_index()
-    prix_ref = cat.groupby("produit_id")["prix_unitaire"].min().to_dict()
-    prio = p["priorite_rupture"]
-    fam = lambda x: prod.at[x, "famille"] if x in prod.index else "autre"
-    poids = {x: float(prio.get(fam(x), prio.get("autre", 3))) if isinstance(prio, dict) else float(prio) for x in P}
-    penalite = {x: poids[x] * float(prix_ref.get(x, 10.0)) * coef_alim for x in P}
-
-    return dict(F=F, P=P, T=T, four=four, prod=prod, D=D, dons=dons, besoin=besoin, maxi=maxi, cap=cap,
-                paliers=paliers, B=B, dem=dem, avert=avert, penalite=penalite)
+    return dict(F=F, P=P, T=T, four=four, prod=prod, D=D, dons=dons, besoin=besoin, cap=cap,
+                paliers=paliers, B=B, dem=dem, avert=avert)
 
 
 # =========================================================================== modèle
 def construire_modele(dt: dict, p: dict):
-    F, P, T = dt["F"], dt["P"], dt["T"]
-    four = dt["four"]
+    P, T = dt["P"], dt["T"]
     m = gp.Model("M4_achats")
     m.Params.OutputFlag = 1 if p["verbose"] else 0
     m.Params.TimeLimit = float(p["time_limit"])
     m.Params.MIPGap = float(p["mip_gap"])
 
-    q, y = {}, {}                  # q[f,x,k,t] kg achetés au palier k ; y[f,x,k,t] = 1 si palier k retenu
-    z = {(f, t): m.addVar(vtype=GRB.BINARY, name=f"z[{f},{t}]") for f in F for t in T}   # commande passée
+    q, y = {}, {}
     for (f, x), pal in dt["paliers"].items():
-        capa = float(dt["cap"].get((f, x), INF))
+        capa = float(dt["cap"].get((f, x), INF))                  # (C2) capacité du fournisseur
+        if capa == INF:                                             # pas de capacité connue : borne large
+            capa = 10 * max(dt["besoin"][x, t] for t in T)
         for t in T:
-            borne = min(capa, dt["maxi"][x, t])
-            if borne <= 1e-9:
+            if dt["besoin"][x, t] <= 0:
                 continue
-            if len(pal) == 1:
+            if len(pal) == 1:                                       # offre sans remise : une seule variable
                 k = pal[0][0]
-                q[f, x, k, t] = m.addVar(ub=borne, name=f"q[{f},{x},{k},{t}]")
-                m.addConstr(q[f, x, k, t] <= borne * z[f, t], name=f"lien[{f},{x},{t}]")          # (C3)
-            else:
-                ys = []
-                for i, (k, qmin, _) in enumerate(pal):
-                    qmax = min(pal[i + 1][1], borne) if i + 1 < len(pal) else borne
-                    if qmin > qmax + 1e-9:
-                        continue                                                  # palier hors d'atteinte
-                    q[f, x, k, t] = m.addVar(ub=qmax, name=f"q[{f},{x},{k},{t}]")
-                    y[f, x, k, t] = m.addVar(vtype=GRB.BINARY, name=f"y[{f},{x},{k},{t}]")
-                    m.addConstr(q[f, x, k, t] >= qmin * y[f, x, k, t], name=f"pmin[{f},{x},{k},{t}]")  # (C4)
-                    m.addConstr(q[f, x, k, t] <= qmax * y[f, x, k, t], name=f"pmax[{f},{x},{k},{t}]")  # (C4)
-                    ys.append(y[f, x, k, t])
-                if ys:
-                    m.addConstr(gp.quicksum(ys) <= z[f, t], name=f"unpalier[{f},{x},{t}]")          # (C3)
+                q[f, x, k, t] = m.addVar(ub=capa, name=f"q[{f},{x},{k},{t}]")
+                continue
+            ys = []
+            for i, (k, qmin, _) in enumerate(pal):                  # (C3) remise par palier
+                qmax = min(pal[i + 1][1], capa) if i + 1 < len(pal) else capa
+                if qmin > qmax:
+                    continue                                        # palier inaccessible (capacité trop faible)
+                q[f, x, k, t] = m.addVar(ub=qmax, name=f"q[{f},{x},{k},{t}]")
+                y[f, x, k, t] = m.addVar(vtype=GRB.BINARY, name=f"y[{f},{x},{k},{t}]")
+                m.addConstr(q[f, x, k, t] >= qmin * y[f, x, k, t], name=f"palier_min[{f},{x},{k},{t}]")
+                m.addConstr(q[f, x, k, t] <= qmax * y[f, x, k, t], name=f"palier_max[{f},{x},{k},{t}]")
+                ys.append(y[f, x, k, t])
+            m.addConstr(gp.quicksum(ys) <= 1, name=f"un_palier[{f},{x},{t}]")
 
     prix = {(f, x, k): c for (f, x), pal in dt["paliers"].items() for (k, _, c) in pal}
-    r = {}
-    if p["autoriser_rupture"]:
-        r = {(x, t): m.addVar(name=f"r[{x},{t}]") for x in P for t in T if dt["besoin"][x, t] > 0}
 
-    def achete(x, t):
-        return gp.quicksum(v for (f, xx, k, tt), v in q.items() if xx == x and tt == t)
-
-    for x in P:
+    for x in P:                                                     # (C1) achats + dons >= demande
         for t in T:
-            if dt["besoin"][x, t] > 0:     # (C1) couverture de la demande nette des dons
-                m.addConstr(achete(x, t) + (r[x, t] if (x, t) in r else 0) >= dt["besoin"][x, t], name=f"dem[{x},{t}]")
-            m.addConstr(achete(x, t) <= dt["maxi"][x, t], name=f"surplus[{x},{t}]")                   # (C2)
-            if p["part_max_fournisseur"]:
-                fs = {f for (f, xx, k, tt) in q if xx == x and tt == t}
-                if len(fs) >= 2:           # (C7) diversification
-                    for f in fs:
-                        m.addConstr(gp.quicksum(v for (ff, xx, k, tt), v in q.items() if ff == f and xx == x and tt == t)
-                                    <= float(p["part_max_fournisseur"]) * dt["besoin"][x, t], name=f"div[{f},{x},{t}]")
+            if dt["besoin"][x, t] > 0:
+                m.addConstr(gp.quicksum(v for (f, xx, k, tt), v in q.items() if xx == x and tt == t)
+                            >= dt["besoin"][x, t], name=f"demande[{x},{t}]")
 
-    depense = {}
-    for t in T:
-        depense[t] = (gp.quicksum(prix[f, x, k] * v for (f, x, k, tt), v in q.items() if tt == t)
-                      + gp.quicksum(float(four.at[f, "cout_commande"]) * z[f, t] for f in F))
-        for f in F:                         # (C5) minimum de commande
-            mc = float(four.at[f, "min_commande_kg"])
-            if mc > 0:
-                m.addConstr(gp.quicksum(v for (ff, x, k, tt), v in q.items() if ff == f and tt == t) >= mc * z[f, t],
-                            name=f"mincmd[{f},{t}]")
-    for i, t in enumerate(T):               # (C6) budget mensuel, avec ou sans report
-        if p["report_budget"]:
-            m.addConstr(gp.quicksum(depense[u] for u in T[:i + 1]) <= sum(dt["B"][u] for u in T[:i + 1]), name=f"budget[{t}]")
-        else:
-            m.addConstr(depense[t] <= dt["B"][t], name=f"budget[{t}]")
+    depense = {t: gp.quicksum(prix[f, x, k] * v for (f, x, k, tt), v in q.items() if tt == t) for t in T}
+    for t in T:                                                     # (C4) budget du mois
+        m.addConstr(depense[t] <= dt["B"][t], name=f"budget[{t}]")
 
-    # (O) coût d'achat + coûts fixes de commande + pénalité de rupture
-    m.setObjective(gp.quicksum(depense[t] for t in T)
-                   + gp.quicksum(dt["penalite"][x] * v for (x, t), v in r.items()), GRB.MINIMIZE)
-    return m, q, y, z, r, prix, depense
+    m.setObjective(gp.quicksum(depense.values()), GRB.MINIMIZE)    # (O) coût total des achats
+    return m, q, y, prix, depense
 
 
 # =========================================================================== solution de base
 def solution_base(dt: dict) -> pd.DataFrame:
     """« Toujours le moins cher » : chaque produit chez le fournisseur au plus petit prix catalogue (palier 1),
-    sans regrouper les commandes ni viser les paliers ni regarder le budget. Le coût réel est ensuite recalculé
-    (palier atteint, coût fixe par commande, complément pour atteindre le minimum de commande)."""
-    four = dt["four"]
+    jusqu'à sa capacité puis chez le suivant, sans viser les paliers de remise ni regarder le budget.
+    Le coût réel est ensuite recalculé avec le palier effectivement atteint."""
     lignes = []
     for t in dt["T"]:
         for x in dt["P"]:
             reste = dt["besoin"][x, t]
-            offres = sorted([(pal[0][2], f) for (f, xx), pal in dt["paliers"].items() if xx == x])
-            for _, f in offres:
+            for _, f in sorted((pal[0][2], f) for (f, xx), pal in dt["paliers"].items() if xx == x):
                 if reste <= 1e-9:
                     break
                 qte = min(reste, float(dt["cap"].get((f, x), INF)))
@@ -296,15 +239,8 @@ def solution_base(dt: dict) -> pd.DataFrame:
                     lignes.append({"fournisseur_id": f, "produit_id": x, "periode": t, "quantite_kg": qte})
                     reste -= qte
     base = pd.DataFrame(lignes, columns=["fournisseur_id", "produit_id", "periode", "quantite_kg"])
-    if base.empty:
-        return base.assign(cout_dt=[])
-    tot = base.groupby(["fournisseur_id", "periode"])["quantite_kg"].transform("sum")
-    mc = base["fournisseur_id"].map(four["min_commande_kg"]).astype(float)
-    base["quantite_kg"] = base["quantite_kg"] * (mc / tot).clip(lower=1.0)   # complément jusqu'au minimum
-    def prix_reel(rw):
-        pal = dt["paliers"][rw.fournisseur_id, rw.produit_id]
-        return [c for (_, qmin, c) in pal if rw.quantite_kg >= qmin - 1e-9][-1]
-    base["prix_unitaire_dt"] = base.apply(prix_reel, axis=1)
+    base["prix_unitaire_dt"] = [[c for (_, qmin, c) in dt["paliers"][r.fournisseur_id, r.produit_id]
+                                 if r.quantite_kg >= qmin - 1e-9][-1] for r in base.itertuples()]
     base["cout_dt"] = base["quantite_kg"] * base["prix_unitaire_dt"]
     return base
 
@@ -315,7 +251,7 @@ def run(entrees: dict, params: dict | None = None) -> dict:
     t0 = time.time()
     try:
         dt = _preparer(entrees, p)
-        m, q, y, z, r, prix, depense = construire_modele(dt, p)
+        m, q, y, prix, depense = construire_modele(dt, p)
         m.optimize()
     except gp.GurobiError as e:
         return _echec("ERREUR", f"Gurobi : {e}", t0)
@@ -337,16 +273,15 @@ def run(entrees: dict, params: dict | None = None) -> dict:
         res["meta"]["diagnostic"] = diag
         return res
 
-    F, P, T, four = dt["F"], dt["P"], dt["T"], dt["four"]
+    P, T, four = dt["P"], dt["T"], dt["four"]
     noms_f = four["nom"].to_dict()
 
     # ---------------------------------------------------------------- achats agrégés
-    lig = []
-    for (f, x, k, t), v in q.items():
-        if v.X > 1e-6:
-            lig.append({"fournisseur_id": f, "produit_id": x, "periode": t, "palier": k,
-                        "quantite_kg": v.X, "prix_unitaire_dt": prix[f, x, k], "cout_dt": v.X * prix[f, x, k]})
-    ach = pd.DataFrame(lig, columns=["fournisseur_id", "produit_id", "periode", "palier", "quantite_kg", "prix_unitaire_dt", "cout_dt"])
+    lig = [{"fournisseur_id": f, "produit_id": x, "periode": t, "palier": k, "quantite_kg": v.X,
+            "prix_unitaire_dt": prix[f, x, k], "cout_dt": v.X * prix[f, x, k]}
+           for (f, x, k, t), v in q.items() if v.X > 1e-6]
+    ach = pd.DataFrame(lig, columns=["fournisseur_id", "produit_id", "periode", "palier", "quantite_kg",
+                                     "prix_unitaire_dt", "cout_dt"])
 
     # répartition par site de livraison, au prorata de la demande des villages affectés (sortie M1)
     aff = entrees["affectation"].set_index("village_id")["site_principal"].to_dict()
@@ -366,15 +301,10 @@ def run(entrees: dict, params: dict | None = None) -> dict:
         dt["avert"].append("villages sans site dans affectation.csv : achats marqués NON_AFFECTE")
 
     # ---------------------------------------------------------------- commandes, couverture, budget
-    cmd = []
-    for f in F:
-        for t in T:
-            if z[f, t].X > 0.5:
-                sous = ach[(ach.fournisseur_id == f) & (ach.periode == t)]
-                cmd.append({"fournisseur_id": f, "nom": noms_f[f], "periode": t, "nb_produits": sous["produit_id"].nunique(),
-                            "quantite_kg": round(sous["quantite_kg"].sum(), 2), "cout_achat_dt": round(sous["cout_dt"].sum(), 2),
-                            "cout_commande_dt": float(four.at[f, "cout_commande"])})
-    commandes = pd.DataFrame(cmd)
+    commandes = (ach.groupby(["fournisseur_id", "periode"])
+                 .agg(nb_produits=("produit_id", "nunique"), quantite_kg=("quantite_kg", "sum"), cout_dt=("cout_dt", "sum"))
+                 .round(2).reset_index())
+    commandes.insert(1, "nom", commandes["fournisseur_id"].map(noms_f))
 
     base = solution_base(dt)
     cov = []
@@ -382,72 +312,50 @@ def run(entrees: dict, params: dict | None = None) -> dict:
         for t in T:
             a = float(ach[(ach.produit_id == x) & (ach.periode == t)]["quantite_kg"].sum())
             d, g = dt["D"].get((x, t), 0.0), dt["dons"].get((x, t), 0.0)
-            rr = r[x, t].X if (x, t) in r else 0.0
             cov.append({"produit_id": x, "periode": t, "demande_kg": round(d, 2), "dons_kg": round(g, 2),
-                        "achats_kg": round(a, 2), "rupture_kg": round(rr, 2), "surplus_kg": round(max(0.0, a + g - d), 2)})
+                        "achats_kg": round(a, 2), "surplus_kg": round(max(0.0, a + g - d), 2)})
     couverture = pd.DataFrame(cov)
 
-    bud = []
-    cum_d = cum_b = 0.0
-    for t in T:
-        dep = depense[t].getValue()
-        cum_d += dep
-        cum_b += dt["B"][t]
-        bb = base[base.periode == t]
-        dep_base = float(bb["cout_dt"].sum()) + sum(float(four.at[f, "cout_commande"]) for f in bb["fournisseur_id"].unique())
-        bud.append({"periode": t, "budget_dt": round(dt["B"][t], 2), "depense_dt": round(dep, 2),
-                    "budget_cumule_dt": round(cum_b, 2), "depense_cumulee_dt": round(cum_d, 2),
-                    "depense_base_dt": round(dep_base, 2)})
-    budget_suivi = pd.DataFrame(bud)
+    budget_suivi = pd.DataFrame([{"periode": t, "budget_dt": round(dt["B"][t], 2),
+                                  "depense_dt": round(depense[t].getValue(), 2),
+                                  "depense_base_dt": round(float(base[base.periode == t]["cout_dt"].sum()), 2)}
+                                 for t in T])
 
     # ---------------------------------------------------------------- KPI
     cout_opt = float(budget_suivi["depense_dt"].sum())
     cout_base = float(budget_suivi["depense_base_dt"].sum())
-    besoin_tot = sum(dt["besoin"].values())
-    rupture = float(couverture["rupture_kg"].sum())
-    nb_cmd_base = int(base.groupby(["fournisseur_id", "periode"]).ngroups) if not base.empty else 0
     remise = sum(v.X * (dt["paliers"][f, x][0][2] - prix[f, x, k]) for (f, x, k, t), v in q.items() if v.X > 1e-6)
     demande_tot = sum(dt["D"].values())
-    mois_sature = int(sum(1 for _, rw in budget_suivi.iterrows()
-                          if (rw.depense_cumulee_dt if p["report_budget"] else rw.depense_dt)
-                          >= (rw.budget_cumule_dt if p["report_budget"] else rw.budget_dt) - 1.0))
+    budget_tot = sum(dt["B"].values())
+    mois_base_hors_budget = int((budget_suivi["depense_base_dt"] > budget_suivi["budget_dt"] + 0.5).sum())
     kpi = [
-        {"nom": "cout_total_achats", "valeur": round(cout_opt, 2), "unite": "DT",
-         "description": "Achats + coûts fixes de commande sur l'horizon"},
+        {"nom": "cout_total_achats", "valeur": round(cout_opt, 2), "unite": "DT", "description": "Coût des achats sur l'horizon"},
         {"nom": "cout_base", "valeur": round(cout_base, 2), "unite": "DT",
          "description": "Coût de la solution de base « toujours le moins cher »"},
         {"nom": "economie_vs_base", "valeur": round(100 * (cout_base - cout_opt) / cout_base, 1) if cout_base else 0.0,
          "unite": "%", "description": "Économie par rapport à la solution de base"},
-        {"nom": "nb_commandes", "valeur": int(round(sum(v.X for v in z.values()))), "unite": "commandes",
-         "description": f"Commandes passées (base : {nb_cmd_base})"},
         {"nom": "remises_obtenues", "valeur": round(remise, 2), "unite": "DT",
          "description": "Économie due aux paliers de prix atteints"},
-        {"nom": "taux_couverture", "valeur": round(100 * (1 - rupture / besoin_tot), 2) if besoin_tot else 100.0,
-         "unite": "%", "description": "Part de la demande nette couverte par les achats"},
-        {"nom": "rupture_totale", "valeur": round(rupture, 1), "unite": "kg", "description": "Demande non couverte"},
-        {"nom": "budget_utilise", "valeur": round(100 * cout_opt / sum(dt["B"].values()), 1) if sum(dt["B"].values()) else 0.0,
-         "unite": "%", "description": "Dépense / budget de l'horizon"},
-        {"nom": "depassement_budget_base", "valeur": round(max(0.0, cout_base - sum(dt["B"].values())), 2), "unite": "DT",
-         "description": "Dépassement du budget de l'horizon par la solution de base"},
-        {"nom": "mois_budget_sature", "valeur": mois_sature, "unite": "mois",
-         "description": "Mois où la contrainte de budget est atteinte"},
+        {"nom": "budget_utilise", "valeur": round(100 * cout_opt / budget_tot, 1) if budget_tot else 0.0, "unite": "%",
+         "description": "Dépense / budget de l'horizon"},
+        {"nom": "mois_base_hors_budget", "valeur": mois_base_hors_budget, "unite": "mois",
+         "description": "Mois où la solution de base dépasserait le budget"},
         {"nom": "nb_fournisseurs_actifs", "valeur": int(ach["fournisseur_id"].nunique()), "unite": "fournisseurs",
          "description": "Fournisseurs utilisés au moins une fois"},
         {"nom": "part_dons", "valeur": round(100 * sum(dt["dons"].values()) / demande_tot, 2) if demande_tot else 0.0,
          "unite": "%", "description": "Part de la demande couverte par les dons"},
     ]
 
-    # ---------------------------------------------------------------- graphiques
     rep = ach.groupby("fournisseur_id", as_index=False)["cout_dt"].sum()
     rep["nom"] = rep["fournisseur_id"].map(noms_f)
     graphiques = {
         "depense_mensuelle": {"type": "bar_empile", "description": "Dépense mensuelle par fournisseur (DT)",
                               "data": ach.groupby(["periode", "fournisseur_id"], as_index=False)["cout_dt"].sum()},
-        "budget_vs_depense": {"type": "line", "description": "Budget et dépense cumulés, comparés à la solution de base",
+        "budget_vs_depense": {"type": "line", "description": "Budget, dépense optimisée et solution de base par mois",
                               "data": budget_suivi},
         "repartition_fournisseurs": {"type": "pie", "description": "Part de chaque fournisseur dans les achats", "data": rep},
-        "couverture": {"type": "bar", "description": "Demande, dons, achats et ruptures par produit (horizon)",
-                       "data": couverture.groupby("produit_id", as_index=False)[["demande_kg", "dons_kg", "achats_kg", "rupture_kg"]].sum()},
+        "couverture": {"type": "bar", "description": "Demande, dons et achats par produit (horizon)",
+                       "data": couverture.groupby("produit_id", as_index=False)[["demande_kg", "dons_kg", "achats_kg"]].sum()},
     }
 
     return {
@@ -457,7 +365,7 @@ def run(entrees: dict, params: dict | None = None) -> dict:
         "kpi": kpi,
         "graphiques": graphiques,
         "meta": {"temps_resolution_s": round(time.time() - t0, 3), "objectif": round(m.ObjVal, 2),
-                 "borne_inf": round(m.ObjBound, 2), "gap": round(m.MIPGap, 6), "type_modele": "PLM",
+                 "gap": round(m.MIPGap, 6), "type_modele": "PLM",
                  "nb_variables": m.NumVars, "nb_binaires": m.NumBinVars, "nb_contraintes": m.NumConstrs,
                  "avertissements": dt["avert"], "sources": entrees.get("_sources", {}),
                  "parametres": {k: v for k, v in p.items() if k != "verbose"}},

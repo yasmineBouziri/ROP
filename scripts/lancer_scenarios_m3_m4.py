@@ -17,8 +17,7 @@ from modules import module_3, module_4  # noqa: E402
 CLES_COMMUNES = ["prix_denrees", "budget", "demande", "cout_transport", "sites_fermes"]
 SCENARIOS_M3 = ["base", "hausse_prix_denrees", "m3_secheresse_fruits_legumes", "m3_normes_renforcees",
                 "m3_rupture_legumineuses_poisson", "m3_normes_impossibles_infaisable"]
-SCENARIOS_M4 = ["base", "hausse_prix_denrees", "m4_budget_reduit_sans_report", "m4_grossiste_indisponible",
-                "m4_dons_doubles", "m4_frais_delai_1j", "m4_couverture_obligatoire_infaisable"]
+SCENARIOS_M4 = ["base", "hausse_prix_denrees", "m4_grossiste_indisponible", "m4_dons_doubles", "m4_baisse_demande"]
 
 
 def lire_scenario(nom: str) -> dict:
@@ -66,9 +65,8 @@ def main():
         k = kpi_dict(res)
         lignes.append({"scenario": nom, "description": scn["description"], "statut": res["status"],
                        "cout_total_dt": k.get("cout_total_achats"), "cout_base_dt": k.get("cout_base"),
-                       "economie_vs_base_pct": k.get("economie_vs_base"), "nb_commandes": k.get("nb_commandes"),
-                       "taux_couverture_pct": k.get("taux_couverture"), "rupture_kg": k.get("rupture_totale"),
-                       "budget_utilise_pct": k.get("budget_utilise"), "mois_budget_sature": k.get("mois_budget_sature"),
+                       "economie_vs_base_pct": k.get("economie_vs_base"), "remises_dt": k.get("remises_obtenues"),
+                       "budget_utilise_pct": k.get("budget_utilise"),
                        "nb_fournisseurs": k.get("nb_fournisseurs_actifs"), "temps_s": res["meta"]["temps_resolution_s"],
                        "diagnostic": "; ".join(res["meta"].get("diagnostic", [])[:4])})
     t4 = pd.DataFrame(lignes)
