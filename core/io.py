@@ -82,3 +82,24 @@ def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base")
             df.to_csv(chemin, index=False, encoding="utf-8")
             chemins.append(chemin)
     return chemins
+
+
+def etat_entrees(entrees_declarees: dict, scenario: str = "base") -> list[dict]:
+    """État de chaque entrée sans la lire (bloc « Dépendances » de l'IHM).
+
+    ``etat`` vaut ``ok`` (fichier principal présent), ``secours`` (fichier
+    factice utilisé), ``optionnel_absent`` ou ``manquant``.
+    """
+    etats = []
+    for nom, decl in entrees_declarees.items():
+        principal = resoudre_chemin(decl["source"], scenario)
+        secours = resoudre_chemin(decl["secours"], scenario) if decl.get("secours") else None
+        if principal.exists():
+            etat, chemin = "ok", principal
+        elif secours is not None and secours.exists():
+            etat, chemin = "secours", secours
+        else:
+            etat, chemin = ("optionnel_absent" if decl.get("optionnel") else "manquant"), principal
+        etats.append({"nom": nom, "source": decl["source"], "etat": etat,
+                      "chemin": str(chemin.relative_to(PROJECT_ROOT))})
+    return etats
