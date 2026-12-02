@@ -1,0 +1,13 @@
+produit_id,nom,famille,unite,besoin_froid
+P01,Riz,sec,kg,0
+P02,Pates,sec,kg,0
+P03,Semoule,sec,kg,0
+P04,Huile,sec,kg,0
+P05,Lait,frais,kg,1
+P06,Sucre,sec,kg,0
+P07,Legumes,frais,kg,0
+P08,Fruits,frais,kg,0
+P09,Viande et volaille,frais,kg,1
+P10,Oeufs,frais,kg,1
+P11,Hygiene,non_alim,kg,0
+P12,Fournitures scolaires,non_alim,kg,0

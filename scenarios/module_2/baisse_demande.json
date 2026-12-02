@@ -1,0 +1,9 @@
+{
+  "nom": "baisse_demande",
+  "description": "Baisse de 20 % de la demande (moins d'enfants pris en charge).",
+  "cout_transport": 1.0,
+  "demande": 0.8,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": []
+}
