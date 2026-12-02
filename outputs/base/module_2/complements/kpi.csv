@@ -1,0 +1,9 @@
+nom,valeur,unite,description
+demande_annuelle_totale,439878.9,kg,Demande totale sur l'horizon
+demande_mensuelle_pic,40435.6,kg,Mois le plus chargé : période 3
+ratio_pic_moyenne,1.103,-,Pic mensuel / moyenne mensuelle (dimensionnement)
+nb_lignes_demande,1440.0,-,Lignes de demande.csv
+wape_modele_pct,59.82,%,"Erreur absolue pondérée du modèle, année 2025 (hors calibration)"
+wape_base_pct,55.13,%,Erreur de la base (moyenne mensuelle sans saison)
+sous_estimation_modele_pct,27.67,%,"Part des besoins non couverts, modèle"
+sous_estimation_base_pct,37.45,%,"Part des besoins non couverts, base"

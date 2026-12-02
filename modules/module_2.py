@@ -111,13 +111,18 @@ def normaliser_params(params: dict | None) -> dict:
 
 
 def charger_scenario(nom="base", racine=RACINE) -> dict:
-    """Lit scenarios/<nom>.json (fichier commun) et garde les clés qui concernent M2."""
+    """Lit scenarios/<nom>.json et garde ce qui concerne M2.
+
+    Format commun (core/scenarios.py) :
+      {"coefficients": {"demande": 0.85, ...}, "modules": {"module_2": {"tau": 0.8}}}
+    L'ancien format plat ({"demande": 0.85}) reste accepté.
+    """
     f = Path(racine) / "scenarios" / f"{nom}.json"
     if not f.exists():
         return {}
     brut = json.loads(f.read_text(encoding="utf-8"))
-    return {k: v for k, v in brut.items()
-            if k in CLES_SCENARIO_PARTAGE or k in PARAMS_DEFAUT}
+    plat = {**brut, **brut.get("coefficients", {}), **brut.get("modules", {}).get("module_2", {})}
+    return {k: v for k, v in plat.items() if k in CLES_SCENARIO_PARTAGE or k in PARAMS_DEFAUT}
 
 
 # ----------------------------------------------------------------------------- entrées
@@ -322,6 +327,30 @@ def _metriques(h, pred):
             "sous_estimation_pct": 100 * float((h - pred).clip(lower=0).sum()) / tot}
 
 
+def _controles_coherence(e, base0) -> list:
+    """Incohérences entre fichiers qui ne bloquent pas le calcul mais faussent la demande."""
+    a = []
+    sans_menu = sorted(set(e["effectifs"]["tranche_age"]) - set(e["menus"]["tranche_age"]))
+    if sans_menu:
+        a.append(f"Tranches d'âge des effectifs sans menu (besoin alimentaire nul) : {sans_menu}")
+    menu_sans_eff = sorted(set(e["menus"]["tranche_age"]) - set(e["effectifs"]["tranche_age"]))
+    if menu_sans_eff:
+        a.append(f"Tranches d'âge des menus absentes des effectifs (ignorées) : {menu_sans_eff}")
+    tot = base0.groupby("produit_id")["base_kg"].sum()
+    nuls = sorted(set(e["produits"]["produit_id"]) - set(tot[tot > 0].index))
+    if nuls:
+        a.append(f"Produits sans aucune demande (absents des menus et des normes) : {nuls}")
+    if "historique" in e:
+        inconnus = sorted(set(e["historique"]["produit_id"]) - set(e["produits"]["produit_id"]))
+        if inconnus:
+            a.append(f"Historique : produit_id absents de produits.csv (ignorés) : {inconnus}")
+    if "facteurs_saisonniers" in e:
+        inconnues = sorted(set(e["facteurs_saisonniers"]["famille"]) - set(e["produits"]["famille"]))
+        if inconnues:
+            a.append(f"facteurs_saisonniers : familles absentes de produits.csv (ignorées) : {inconnues}")
+    return a
+
+
 # ----------------------------------------------------------------------------- run
 def run(entrees: dict, params: dict | None = None) -> dict:
     t0 = time.perf_counter()
@@ -334,6 +363,7 @@ def run(entrees: dict, params: dict | None = None) -> dict:
     familles = sorted(base0["famille"].unique())
     prior = _prior(e, familles, pers)
     avert, status, objectif, mode = [], "OPTIMAL", None, "facteurs_fichier"
+    avert += _controles_coherence(e, base0)
     hist = e.get("historique")
     utilise_hist = bool(p["utiliser_historique"] and hist is not None and len(hist))
     f_sol = {k: float(v) for k, v in prior.items()}

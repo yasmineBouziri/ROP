@@ -148,6 +148,28 @@ def test_charger_scenario_json(tmp_path):
     assert m2.charger_scenario("inexistant", tmp_path) == {}
 
 
+def test_charger_scenario_format_commun(tmp_path):
+    """Format de core/scenarios.py : coefficients + surcharges par module."""
+    (tmp_path / "scenarios").mkdir()
+    (tmp_path / "scenarios" / "s.json").write_text(json.dumps({
+        "nom": "s", "coefficients": {"demande": 0.85, "cout_transport": 1.3},
+        "modules": {"module_2": {"tau": 0.8}, "module_1": {"budget": 5}}}), encoding="utf-8")
+    assert m2.charger_scenario("s", tmp_path) == {"demande": 0.85, "tau": 0.8}
+
+
+def test_avertissements_de_coherence():
+    e = entrees_min()
+    e["effectifs"] = pd.concat([e["effectifs"], pd.DataFrame(
+        {"village_id": ["V01"], "tranche_age": ["0-3"], "nb_enfants": [4]})])
+    e["produits"] = pd.DataFrame({"produit_id": ["P01", "P02"], "famille": ["a", "b"]})
+    e["facteurs_saisonniers"] = pd.DataFrame({"periode": [1], "famille": ["zzz"], "facteur": [1.0]})
+    e["historique"] = pd.DataFrame({"annee": [2024], "village_id": ["V01"],
+                                    "produit_id": ["P99"], "periode": [1], "quantite_kg": [1.0]})
+    txt = " | ".join(m2.run(e, SANS_HIST)["meta"]["avertissements"])
+    for attendu in ("sans menu", "sans aucune demande", "P99", "zzz"):
+        assert attendu in txt, attendu
+
+
 # ----------------------------------------------------------------------------- validation
 def test_produit_inconnu():
     e = entrees_min()
