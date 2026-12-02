@@ -3,6 +3,14 @@
 Question métier : quelles quantités de chaque denrée servir chaque jour à un enfant de chaque tranche d'âge
 pour respecter les normes nutritionnelles au moindre coût, mois par mois (prix saisonniers) ?
 
+Modèle (volontairement minimal) :
+    variables   x[a,d,t] >= 0 : kg de la denrée d par enfant de la tranche a et par jour, au mois t
+    objectif    min somme des prix x quantités
+    C1          apport de chaque nutriment >= minimum
+    C2          apport de chaque nutriment <= maximum (si un maximum existe)
+    C3          portion de chaque denrée <= maximum (réalisme : pas 3 kg de lait par jour)
+    + x = 0 pour une denrée indisponible (bornes des variables)
+
 Interface commune (cadrage) :
     ENTREES                      fichiers et colonnes lus par le module
     run(entrees, params) -> dict {status, resultats, kpi, graphiques, meta}
@@ -49,13 +57,8 @@ ENTREES = {
     },
     "limites_denrees": {
         "source": "data/module_3/limites_denrees.csv",
-        "colonnes": ["tranche_age", "produit_id", "min_kg_jour", "max_kg_jour"],
-        "description": "Portions min/max par denrée (acceptabilité, variété).",
-    },
-    "regles_groupes": {
-        "source": "data/module_3/regles_groupes.csv",
-        "colonnes": ["tranche_age", "groupe", "min_kg_jour", "max_kg_jour"],
-        "description": "Quantités min/max par groupe d'aliments (recommandations OMS/FAO).",
+        "colonnes": ["tranche_age", "produit_id", "max_kg_jour"],
+        "description": "Portion maximale par denrée et par jour (kg).",
     },
     "saisonnalite": {
         "source": "data/module_3/saisonnalite.csv",
@@ -77,7 +80,6 @@ PARAMS_DEFAUT = {
     "coef_prix_produits": {},      # ex. {"P13": 1.4, "P14": 1.4} : hausse ciblée (sécheresse)
     "coef_normes": {},             # ex. {"prot": 1.10} : minimum de protéines +10 %
     "denrees_exclues": [],         # ex. ["P11"] : rupture / indisponibilité
-    "budget_jour_enfant_dt": None, # float ou {tranche: DT} : coût max par enfant et par jour
     "periodes": None,              # liste de périodes, None = toutes celles de saisonnalite.csv
     "jours_par_an": 365,
     "verbose": False,
@@ -159,28 +161,15 @@ def _preparer(entrees: dict, p: dict) -> dict:
         nmin[r["tranche_age"], r["nutriment"]] = mi
         nmax[r["tranche_age"], r["nutriment"]] = ma
 
-    lim = entrees["limites_denrees"].set_index(["tranche_age", "produit_id"])
-    lb, ub = {}, {}
-    for a in A:
-        for d in D:
-            lo, hi = 0.0, None
-            if (a, d) in lim.index:
-                lo = _borne(lim.at[(a, d), "min_kg_jour"]) or 0.0
-                hi = _borne(lim.at[(a, d), "max_kg_jour"])
-            lb[a, d], ub[a, d] = lo, hi
-
-    groupes = den["groupe"].to_dict()
-    regles = entrees["regles_groupes"]
-
-    budget = p["budget_jour_enfant_dt"]
-    if budget is not None and not isinstance(budget, dict):
-        budget = {a: float(budget) for a in A}
+    lim = entrees["limites_denrees"].set_index(["tranche_age", "produit_id"])["max_kg_jour"].to_dict()
+    ub = {(a, d): _borne(lim.get((a, d))) for a in A for d in D}     # None = pas de portion maximale
+    groupes = den["groupe"].to_dict()                                 # sert seulement aux graphiques
 
     base = entrees["menu_actuel"]
     menu_base = {a: base[base["tranche_age"] == a].set_index("produit_id")["kg_par_enfant_jour"].to_dict() for a in A}
 
     return dict(D=D, A=A, T=T, den=den, noms=noms, prix=prix, dispo=dispo, compo=compo, nmin=nmin, nmax=nmax,
-                lb=lb, ub=ub, groupes=groupes, regles=regles, budget=budget, menu_base=menu_base)
+                ub=ub, groupes=groupes, menu_base=menu_base)
 
 
 # =========================================================================== modèle
@@ -195,12 +184,13 @@ def construire_modele(dt: dict, p: dict):
     for a in A:
         for d in D:
             for t in T:
-                if dt["dispo"][d, t]:
-                    lo = dt["lb"][a, d]
-                    hi = dt["ub"][a, d] if dt["ub"][a, d] is not None else GRB.INFINITY
-                else:                                    # (C5) denrée indisponible ou exclue : x = 0
-                    lo, hi = 0.0, 0.0
-                x[a, d, t] = m.addVar(lb=lo, ub=hi, name=f"x[{a},{d},{t}]")   # (C4) portions min/max
+                if not dt["dispo"][d, t]:                # denrée indisponible ou exclue : x = 0
+                    hi = 0.0
+                elif dt["ub"][a, d] is not None:         # (C3) portion maximale
+                    hi = dt["ub"][a, d]
+                else:
+                    hi = GRB.INFINITY
+                x[a, d, t] = m.addVar(lb=0.0, ub=hi, name=f"x[{a},{d},{t}]")
 
     # (O) minimiser le coût total des menus (somme sur tranches et mois du coût par enfant et par jour)
     m.setObjective(gp.quicksum(dt["prix"][d, t] * x[a, d, t] for a in A for d in D for t in T), GRB.MINIMIZE)
@@ -215,17 +205,6 @@ def construire_modele(dt: dict, p: dict):
                     c_min[a, n, t] = m.addConstr(expr >= mi, name=f"min_{n}[{a},{t}]")
                 if ma is not None:                       # (C2) apport maximal
                     c_max[a, n, t] = m.addConstr(expr <= ma, name=f"max_{n}[{a},{t}]")
-            for _, r in dt["regles"][dt["regles"]["tranche_age"] == a].iterrows():
-                g = r["groupe"]
-                expr = gp.quicksum(x[a, d, t] for d in D if dt["groupes"][d] == g)
-                mi, ma = _borne(r["min_kg_jour"]), _borne(r["max_kg_jour"])
-                if mi is not None:                       # (C3) équilibre par groupe d'aliments
-                    m.addConstr(expr >= mi, name=f"gmin_{g}[{a},{t}]")
-                if ma is not None:
-                    m.addConstr(expr <= ma, name=f"gmax_{g}[{a},{t}]")
-            if dt["budget"] and a in dt["budget"]:        # (C6) budget par enfant et par jour (optionnel)
-                m.addConstr(gp.quicksum(dt["prix"][d, t] * x[a, d, t] for d in D) <= dt["budget"][a],
-                            name=f"budget[{a},{t}]")
     return m, x, c_min, c_max
 
 

@@ -70,28 +70,13 @@ for t, d in N.items():
 pd.DataFrame(rows, columns=["tranche_age", "nutriment", "min", "max", "unite"]).to_csv(
     M3 / "normes.csv", index=False, encoding="utf-8")
 
-# ---------------------------------------------------------------- bornes par denrée (acceptabilité, variété)
+# ---------------------------------------------------------------- portion maximale par denrée (réalisme)
 FACT = {"4-6": 0.7, "7-12": 1.0, "13-18": 1.3}   # portion relative à la tranche 7-12
 MAX_BASE = {"P01": 0.12, "P02": 0.10, "P03": 0.20, "P04": 0.20, "P05": 0.06, "P06": 0.05, "P07": 0.50,
             "P08": 0.25, "P09": 0.06, "P10": 0.10, "P11": 0.08, "P12": 0.04, "P13": 0.40, "P14": 0.30}
-MIN_BASE = {"P09": 0.017, "P10": 0.03, "P11": 0.02, "P12": 0.015}   # oeufs et poulet ~2 fois/semaine
-rows = []
-for t, f in FACT.items():
-    for p, mx in MAX_BASE.items():
-        rows.append((t, p, round(MIN_BASE.get(p, 0.0) * f, 4), round(mx * f, 4)))
-pd.DataFrame(rows, columns=["tranche_age", "produit_id", "min_kg_jour", "max_kg_jour"]).to_csv(
+rows = [(t, p, round(mx * f, 4)) for t, f in FACT.items() for p, mx in MAX_BASE.items()]
+pd.DataFrame(rows, columns=["tranche_age", "produit_id", "max_kg_jour"]).to_csv(
     M3 / "limites_denrees.csv", index=False, encoding="utf-8")
-
-# ---------------------------------------------------------------- règles par groupe d'aliments (kg/enfant/jour)
-G = {"legumes": (0.20, None), "fruits": (0.15, None), "laitiers": (0.30, None),
-     "proteines_animales": (0.06, 0.20), "legumineuses": (0.02, None),
-     "cereales_feculents": (None, 0.45), "matieres_grasses": (None, 0.045)}
-rows = []
-for t, f in FACT.items():
-    for g, (mi, ma) in G.items():
-        rows.append((t, g, None if mi is None else round(mi * f, 4), None if ma is None else round(ma * f, 4)))
-pd.DataFrame(rows, columns=["tranche_age", "groupe", "min_kg_jour", "max_kg_jour"]).to_csv(
-    M3 / "regles_groupes.csv", index=False, encoding="utf-8")
 
 # ---------------------------------------------------------------- saisonnalité des prix (coefficient multiplicatif)
 SAISON = {

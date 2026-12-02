@@ -3,6 +3,9 @@
 **Question** : quel menu (kg de chaque denrée par enfant et par jour) respecte les normes nutritionnelles de chaque
 tranche d'âge au meilleur prix, mois par mois ? **Base de comparaison** : le menu actuel (`menu_actuel.csv`).
 
+**Modèle (minimal)** : variables $x_{a,d,t}$ (kg/enfant/jour) ; objectif min coût ; C1 apport ≥ minimum ;
+C2 apport ≤ maximum ; C3 portion ≤ maximum par denrée (0 si la denrée est indisponible).
+
 ## Lancer
 
 ```bash
@@ -29,8 +32,7 @@ module_3.sauvegarder_sorties(res, ".", "base")
 | produits | data/master/produits.csv | produit_id, nom |
 | denrees | data/module_3/denrees.csv | produit_id, groupe, prix_kg, kcal_100g, prot_100g, lip_100g, fibres_100g, ca_100g, fe_100g, vitc_100g |
 | normes | data/module_3/normes.csv | tranche_age, nutriment, min, max |
-| limites_denrees | data/module_3/limites_denrees.csv | tranche_age, produit_id, min_kg_jour, max_kg_jour |
-| regles_groupes | data/module_3/regles_groupes.csv | tranche_age, groupe, min_kg_jour, max_kg_jour |
+| limites_denrees | data/module_3/limites_denrees.csv | tranche_age, produit_id, max_kg_jour |
 | saisonnalite | data/module_3/saisonnalite.csv | produit_id, periode, coef_prix, disponible |
 | menu_actuel | data/module_3/menu_actuel.csv | tranche_age, produit_id, kg_par_enfant_jour |
 
@@ -42,8 +44,7 @@ module_3.sauvegarder_sorties(res, ".", "base")
 | `coef_prix_denrees` | 1.0 | coefficient propre au module |
 | `coef_prix_produits` | {} | ex. `{"P13": 1.4}` : hausse ciblée |
 | `coef_normes` | {} | ex. `{"prot": 1.15}` : minimum relevé de 15 % |
-| `denrees_exclues` | [] | denrées indisponibles (prioritaire sur les minimums) |
-| `budget_jour_enfant_dt` | None | plafond de coût par enfant et par jour (nombre ou {tranche: DT}) |
+| `denrees_exclues` | [] | denrées indisponibles |
 | `periodes` | None | sous-ensemble de mois |
 | `time_limit`, `mip_gap` | 60, 0 | réglages du solveur (`mip_gap` sans effet : modèle continu) |
 
@@ -65,5 +66,6 @@ mois, la moyenne de menus réalisables reste réalisable.
 
 ## Résultat du scénario de base
 
-3,38 DT par enfant et par jour (contre 4,69 DT pour le menu actuel, soit −28,1 %), 21 normes sur 21 respectées
-(le menu actuel en viole 9), 12 denrées, 504 variables, 720 contraintes, résolu en 0,2 s.
+2,66 DT par enfant et par jour (contre 4,69 DT pour le menu actuel, soit −43,4 %), 21 normes sur 21 respectées
+(le menu actuel en viole 9), 9 denrées, 504 variables, 432 contraintes, résolu en 0,1 s.
+Cas infaisable de test : scénario `m3_normes_impossibles_infaisable` (minimum de calcium doublé).

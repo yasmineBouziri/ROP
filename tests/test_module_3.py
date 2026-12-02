@@ -11,7 +11,7 @@ RACINE = Path(__file__).resolve().parents[1]
 NUT = list(m3.NUTRIMENTS.values())
 
 
-def petit_cas(max_a=None, budget=None):
+def petit_cas(max_a=None, max_b=None):
     """2 denrées, 1 tranche, 1 mois, une seule norme : au moins 1000 kcal par jour.
     A : 1 DT/kg, 200 kcal/100 g (2000 kcal/kg) -> 0,0005 DT/kcal  (la moins chère par kcal)
     B : 3 DT/kg, 500 kcal/100 g (5000 kcal/kg) -> 0,0006 DT/kcal
@@ -23,37 +23,34 @@ def petit_cas(max_a=None, budget=None):
         "produits": pd.DataFrame({"produit_id": ["A", "B"], "nom": ["A", "B"]}),
         "denrees": den,
         "normes": pd.DataFrame([("T", "kcal", 1000, None)], columns=["tranche_age", "nutriment", "min", "max"]),
-        "limites_denrees": pd.DataFrame([("T", "A", 0, max_a), ("T", "B", 0, None)],
-                                        columns=["tranche_age", "produit_id", "min_kg_jour", "max_kg_jour"]),
-        "regles_groupes": pd.DataFrame(columns=["tranche_age", "groupe", "min_kg_jour", "max_kg_jour"]),
+        "limites_denrees": pd.DataFrame([("T", "A", max_a), ("T", "B", max_b)],
+                                        columns=["tranche_age", "produit_id", "max_kg_jour"]),
         "saisonnalite": pd.DataFrame([("A", 1, 1.0, 1), ("B", 1, 1.0, 1)],
                                      columns=["produit_id", "periode", "coef_prix", "disponible"]),
         "menu_actuel": pd.DataFrame([("T", "B", 0.2)], columns=["tranche_age", "produit_id", "kg_par_enfant_jour"]),
-    }, ({"budget_jour_enfant_dt": budget} if budget else {})
+    }
 
 
 def test_petit_cas_a_la_main():
     # sans limite : 0,5 kg de A (1000 kcal) pour 0,50 DT
-    e, p = petit_cas()
-    r = m3.run(e, p)
+    r = m3.run(petit_cas(), {})
     assert r["status"] == "OPTIMAL"
     assert r["meta"]["objectif"] == pytest.approx(0.50, abs=1e-6)
     # A limité à 0,3 kg : 600 kcal avec A, 400 kcal avec B = 0,08 kg -> 0,30 + 0,24 = 0,54 DT
-    e, p = petit_cas(max_a=0.3)
-    r = m3.run(e, p)
+    r = m3.run(petit_cas(max_a=0.3), {})
     menu = r["resultats"]["menus"].set_index("produit_id")["kg_par_enfant_jour"]
     assert menu["A"] == pytest.approx(0.30, abs=1e-6)
     assert menu["B"] == pytest.approx(0.08, abs=1e-6)
     assert r["meta"]["objectif"] == pytest.approx(0.54, abs=1e-6)
 
 
-def test_cas_infaisable_budget():
-    # 1000 kcal coûtent au moins 0,50 DT : un budget de 0,40 DT/jour est impossible
-    e, p = petit_cas(budget=0.40)
-    r = m3.run(e, p)
+def test_cas_infaisable_norme_trop_haute():
+    # portions max : 0,3 kg de A (600 kcal) + 0,1 kg de B (500 kcal) = 1100 kcal au plus.
+    # Une norme relevée de 20 % (1200 kcal) est impossible à atteindre.
+    r = m3.run(petit_cas(max_a=0.3, max_b=0.1), {"coef_normes": {"kcal": 1.2}})
     assert r["status"] == "INFEASIBLE"
     assert r["resultats"] == {}
-    assert any("budget" in c or "min_kcal" in c for c in r["meta"]["diagnostic"])
+    assert "min_kcal[T,1]" in r["meta"]["diagnostic"]
 
 
 def test_donnees_par_defaut_contrat_et_normes():

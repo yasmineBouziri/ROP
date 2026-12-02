@@ -1,2 +1,0 @@
-{"nom": "m3_budget_3dt_infaisable", "description": "Cas infaisable : budget plafonné à 3 DT par enfant et par jour pour toutes les tranches",
- "module_3": {"budget_jour_enfant_dt": 3.0}}

@@ -16,7 +16,7 @@ from modules import module_3, module_4  # noqa: E402
 
 CLES_COMMUNES = ["prix_denrees", "budget", "demande", "cout_transport", "sites_fermes"]
 SCENARIOS_M3 = ["base", "hausse_prix_denrees", "m3_secheresse_fruits_legumes", "m3_normes_renforcees",
-                "m3_rupture_legumineuses_poisson", "m3_budget_3dt_infaisable"]
+                "m3_rupture_legumineuses_poisson", "m3_normes_impossibles_infaisable"]
 SCENARIOS_M4 = ["base", "hausse_prix_denrees", "m4_budget_reduit_sans_report", "m4_grossiste_indisponible",
                 "m4_dons_doubles", "m4_frais_delai_1j", "m4_couverture_obligatoire_infaisable"]
 
