@@ -1,0 +1,7 @@
+{
+  "nom": "budget_reduit",
+  "portee": "module_1",
+  "description": "Budget d'investissement réduit de moitié.",
+  "coefficients": {"demande": 1.0, "cout_transport": 1.0, "prix_denrees": 1.0, "budget": 0.5, "sites_fermes": []},
+  "modules": {}
+}

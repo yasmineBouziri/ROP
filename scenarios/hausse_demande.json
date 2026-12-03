@@ -1,0 +1,7 @@
+{
+  "nom": "hausse_demande",
+  "portee": "module_1",
+  "description": "Hausse de la demande de 15 % (nouveaux accueils).",
+  "coefficients": {"demande": 1.15, "cout_transport": 1.0, "prix_denrees": 1.0, "budget": 1.0, "sites_fermes": []},
+  "modules": {}
+}
