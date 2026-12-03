@@ -1,0 +1,15 @@
+# Thème Streamlit commun (Guide IHM §3 et Design System centralisé).
+[theme]
+base = "light"
+primaryColor = "#F6C945"
+backgroundColor = "#F6F9FD"
+secondaryBackgroundColor = "#EAF2FC"
+textColor = "#12336B"
+linkColor = "#1B4F9C"
+borderColor = "#E3E8F0"
+baseRadius = "0.875rem"
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap, sans-serif"
+
+[client]
+showSidebarNavigation = false
+toolbarMode = "minimal"
