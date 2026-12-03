@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sosBgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6F9FD"/>
+      <stop offset="55%" stop-color="#F1F6FC"/>
+      <stop offset="100%" stop-color="#EAF2FC"/>
+    </linearGradient>
+    <radialGradient id="sosGlowTopRight" cx="0.88" cy="0.06" r="0.34">
+      <stop offset="0%" stop-color="#F6C945" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#EAF2FC" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#F6F9FD" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sosGlowBottomLeft" cx="0.08" cy="0.92" r="0.36">
+      <stop offset="0%" stop-color="#1B4F9C" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#F6F9FD" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1440" height="900" fill="url(#sosBgGrad)"/>
+  <rect width="1440" height="900" fill="url(#sosGlowTopRight)"/>
+  <rect width="1440" height="900" fill="url(#sosGlowBottomLeft)"/>
+  <!-- Formes courbes discrètes en haut à droite et en bas -->
+  <path d="M980 0 C1140 55 1290 25 1440 78 L1440 0 Z" fill="#EAF2FC" fill-opacity="0.72"/>
+  <circle cx="1275" cy="48" r="36" fill="#F6C945" fill-opacity="0.14"/>
+  <circle cx="1340" cy="84" r="18" fill="#1B4F9C" fill-opacity="0.06"/>
+  <path d="M0 845 Q320 790 660 855 T1440 818 L1440 900 L0 900 Z" fill="#E3EEFB" fill-opacity="0.55"/>
+  <path d="M0 872 Q420 835 880 882 T1440 860 L1440 900 L0 900 Z" fill="#D5E5F7" fill-opacity="0.45"/>
+</svg>
