@@ -1,22 +1,89 @@
-"""Interface du Module 2 — Prévision et dimensionnement des besoins."""
+"""Interface du Module 2 — Prévision et dimensionnement des besoins.
+
+Template commun du guide IHM (§4) : en-tête · 1. Scénario et hypothèses + Dépendances · Résoudre ·
+2. Résultats (KPI, graphiques, tableaux, export) · 3. Comparaison des scénarios.
+« Résoudre » écrit outputs/<scénario>/module_2/demande.csv, lu par M4, M5 et M6.
+"""
 
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
+from datetime import datetime
 
 import pandas as pd
 import streamlit as st
 
-from config.settings import PROJECT_ROOT
+from config.settings import PROJECT_ROOT, SCENARIOS_DIR
 from modules import module_2 as m2
-from ui.components.carte_kpi import barre_kpi_unifiee, formater
+from ui.components.badge_statut import code_depuis_solveur
+from ui.components.carte_kpi import barre_kpi_unifiee, ecart, formater
 from ui.components.graphiques import afficher_graphique
+from ui.components.messages import afficher_avertissements, afficher_succes, controles_import_csv
 from ui.components.page_module import rendre_page_module
+from ui.components.tableaux import afficher_tableau
 from ui.components.zone_export import zone_export
 
 FICHIER_SCENARIOS = PROJECT_ROOT / "data" / "module_2" / "scenarios_m2.json"
 NOM_MODULE = "Prévision des besoins"
 DESCRIPTION = "Estimer la demande de chaque village par produit et par mois."
+LIBELLES_DEP = {
+    "menus": "Menus (menus.csv)", "effectifs": "Effectifs des villages", "norme_non_alim": "Normes non alimentaires",
+    "produits": "Produits", "periodes": "Périodes", "villages": "Villages", "jours": "Jours par période",
+    "facteurs_saisonniers": "Profil saisonnier a priori", "historique": "Historique de consommation",
+    "solveur": "Solveur Gurobi",
+}
+PRODUCTEURS_DEP = {"menus": "M3 — Menus", "produits": "Données maîtres", "periodes": "Données maîtres",
+                   "villages": "Données maîtres", "jours": "Données maîtres"}
+
+
+def _scenarios_partages() -> list[str]:
+    """Scénarios de scenarios/*.json qui concernent M2 (portée commune ou module_2)."""
+    noms = []
+    for f in sorted(SCENARIOS_DIR.glob("*.json")) if SCENARIOS_DIR.exists() else []:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        propre = "module_2" in (d.get("modules") or {}) or "module_2" in d
+        if f.stem != "base" and (d.get("portee", "commun") in ("commun", "module_2") or propre):
+            noms.append(f.stem)
+    return noms
+
+
+def _nom_fichier(texte: str) -> str:
+    t = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", t).strip("_")
+
+
+def _enregistrer_scenario(libelle: str, description: str, params: dict) -> str:
+    """Écrit scenarios/m2_<nom>.json au format commun ; refuse d'écraser un scénario existant."""
+    nom = _nom_fichier(f"m2 {libelle}")
+    fichier = SCENARIOS_DIR / f"{nom}.json"
+    if not libelle.strip() or fichier.exists():
+        raise FileExistsError(f"Le scénario « {nom} » existe déjà." if libelle.strip() else "Nom de scénario vide.")
+    propres = {k: v for k, v in params.items() if k != "coef_demande" and v != m2.PARAMS_DEFAUT.get(k)}
+    contenu = {
+        "nom": nom, "description": description or libelle, "portee": "module_2",
+        "coefficients": {"demande": round(float(params["coef_demande"]), 4), "cout_transport": 1.0,
+                         "prix_denrees": 1.0, "budget": 1.0, "sites_fermes": []},
+        "modules": {"module_2": propres},
+    }
+    SCENARIOS_DIR.mkdir(parents=True, exist_ok=True)
+    fichier.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return nom
+
+
+def _lire_imports() -> dict:
+    """Fichiers importés par l'utilisateur (clés m2_imp_<entree> de controles_import_csv)."""
+    imports = {}
+    for nom in m2.ENTREES:
+        f = st.session_state.get(f"m2_imp_{nom}")
+        if f is not None:
+            f.seek(0)
+            imports[nom] = pd.read_csv(f, dtype={c: str for c in m2.ID_COLS})
+    return imports
 
 
 def _charger_scenarios() -> dict:
@@ -53,10 +120,16 @@ def _parametres_scenario(nom: str, scenarios: dict) -> dict:
     return m2.normaliser_params(params)
 
 
-def _dependances(scenario: str) -> tuple[list[dict], bool]:
+def _dependances(scenario: str, imports: dict | None = None) -> tuple[list[dict], bool]:
     dependances = []
     utilise_menus_demo = False
+    imports = imports or {}
     for nom, spec in m2.ENTREES.items():
+        if nom in imports:
+            manq = [c for c in spec["colonnes"] if c not in imports[nom].columns]
+            dependances.append({"nom": nom, "etat": "manquant" if manq else "ok",
+                                "chemin": f"Colonnes manquantes : {manq}" if manq else "Fichier importé"})
+            continue
         chemin_reel = PROJECT_ROOT / spec["source"].format(scenario=scenario)
         chemin_test = PROJECT_ROOT / spec["source_test"]
         if chemin_reel.exists():
@@ -220,6 +293,10 @@ def _rendre_parametres(scenarios: dict, noms_scenarios: list[str]) -> None:
             key=f"m2_time_limit_{suffixe}",
         )
 
+    with st.expander("Import de données (remplace les fichiers par défaut)", icon=":material/upload_file:"):
+        st.caption("Fichiers CSV UTF-8. Ils remplacent les fichiers par défaut pour cette session uniquement.")
+        controles_import_csv(m2.ENTREES, cle_prefixe="m2_imp", nb_colonnes=3)
+
     if f_min > f_max:
         st.warning("Le facteur saisonnier minimum doit être inférieur ou égal au maximum.")
 
@@ -263,18 +340,34 @@ def _rendre_resultats() -> None:
     if resultat["status"] == "TIME_LIMIT":
         st.warning("Le temps limite est atteint ; les résultats affichés sont la meilleure solution disponible.")
 
-    temps = resultat["meta"].get("temps_resolution_s")
-    barre_kpi_unifiee(
-        [
-            {"titre": "Demande annuelle", "valeur": formater(_kpi_valeur(resultat, "demande_annuelle_totale"), "kg")},
-            {"titre": "Pic mensuel", "valeur": formater(_kpi_valeur(resultat, "demande_mensuelle_pic"), "kg")},
-            {"titre": "Pic / moyenne", "valeur": formater(_kpi_valeur(resultat, "ratio_pic_moyenne"))},
-            {"titre": "Temps de résolution", "valeur": formater(temps, "s")},
+    meta = resultat["meta"]
+    temps = meta.get("temps_resolution_s")
+    mode = "calibration par PL sur l'historique" if meta.get("mode") == "calibration_lp" else "facteurs du fichier"
+    afficher_succes(
+        f"Statut {resultat['status']} en {formater(temps, 's')} ({mode}, scénario « {execution['scenario']} »)."
+        + (f" {execution['fichier']} écrit." if execution.get("fichier") else ""))
+    afficher_avertissements(meta.get("avertissements"))
+
+    wape, wape_b = _kpi_valeur(resultat, "wape_modele_pct"), _kpi_valeur(resultat, "wape_base_pct")
+    sous, sous_b = _kpi_valeur(resultat, "sous_estimation_modele_pct"), _kpi_valeur(resultat, "sous_estimation_base_pct")
+    annee = meta.get("annee_test")
+    cartes = [
+        {"titre": "Demande annuelle", "valeur": formater(_kpi_valeur(resultat, "demande_annuelle_totale"), "kg")},
+        {"titre": "Pic mensuel", "valeur": formater(_kpi_valeur(resultat, "demande_mensuelle_pic"), "kg"),
+         "complement": f"pic / moyenne : {formater(_kpi_valeur(resultat, 'ratio_pic_moyenne'))}"},
+    ]
+    if wape is not None:
+        cartes += [
+            {"titre": "Erreur de prévision (WAPE)", "valeur": formater(wape, "%"),
+             "complement": f"base : {formater(wape_b, '%')}" + (f" · année {annee}" if annee else ""),
+             "delta": ecart(wape, wape_b), "aide": "Erreur absolue pondérée sur l'historique non utilisé pour calibrer."},
+            {"titre": "Besoins sous-estimés", "valeur": formater(sous, "%"),
+             "complement": f"base : {formater(sous_b, '%')}", "delta": ecart(sous, sous_b),
+             "aide": "Part des besoins observés que la prévision n'aurait pas couverts."},
         ]
-    )
-    if resultat["meta"].get("avertissements"):
-        for avertissement in resultat["meta"]["avertissements"]:
-            st.warning(avertissement)
+    cartes.append({"titre": "Temps de résolution", "valeur": formater(temps, "s")})
+    barre_kpi_unifiee(cartes)
+    st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
     onglet_graphes, onglet_table, onglet_export = st.tabs(
         ["Tendances", "Détail des résultats", "Exporter"]
@@ -307,12 +400,22 @@ def _rendre_resultats() -> None:
                     "data": facteurs[["serie", "periode", "valeur"]],
                 },
             )
-        afficher_graphique("m2_demande_par_village", resultat["graphiques"].get("demande_par_village"))
+        col_famille, col_village = st.columns(2)
+        with col_famille:
+            par_fam = resultat["graphiques"].get("demande_par_famille")
+            if par_fam is not None:
+                afficher_graphique("m2_demande_par_famille", {
+                    "type": "bar_empile", "description": par_fam["description"],
+                    "data": par_fam["data"].astype({"periode": str})[["periode", "famille", "quantite_kg"]]})
+        with col_village:
+            afficher_graphique("m2_demande_par_village", resultat["graphiques"].get("demande_par_village"))
+        if "comparaison_erreur" in resultat["graphiques"]:
+            afficher_graphique("m2_comparaison_erreur", resultat["graphiques"]["comparaison_erreur"], hauteur=300)
 
     with onglet_table:
         for nom, table in resultat["resultats"].items():
             st.markdown(f"**{nom.replace('_', ' ').capitalize()}**")
-            st.dataframe(table, width="stretch", hide_index=True)
+            afficher_tableau(table)
 
     with onglet_export:
         zone_export(resultat["resultats"], resultat["kpi"], nom_fichier="module_2_besoins")
@@ -378,15 +481,17 @@ def _rendre_comparaison(
 def afficher_page() -> None:
     scenarios = _charger_scenarios()
     noms_scenarios = ["base"] + [nom for nom in scenarios if nom != "reference"]
+    noms_scenarios += [nom for nom in _scenarios_partages() if nom not in noms_scenarios]
     scenario = st.session_state.get("m2_scenario", "base")
     if scenario not in noms_scenarios:
         scenario = "base"
 
-    dependances, menus_demo = _dependances(scenario)
+    imports = _lire_imports()
+    dependances, menus_demo = _dependances(scenario, imports)
     entree_valide = True
     entrees = None
     try:
-        entrees = m2.charger_entrees(scenario=scenario)
+        entrees = m2.charger_entrees(scenario=scenario, surcharges=imports)
     except (OSError, UnicodeError, ValueError) as exc:
         entree_valide = False
         st.error(f"Impossible de charger les données du Module 2 : {exc}")
@@ -406,26 +511,64 @@ def afficher_page() -> None:
     def resoudre() -> None:
         params = st.session_state["m2_params_courants"]
         try:
-            resultat = m2.run(entrees, params)
+            with st.spinner("Calibration des facteurs saisonniers (programme linéaire)…"):
+                resultat = m2.run(entrees, params)
         except _exceptions_calcul() as exc:
             st.session_state.pop("m2_execution", None)
             st.error(f"Résolution impossible : {exc}")
             return
+        fichier = None
+        if resultat.get("resultats"):
+            # contrat d'échange : demande.csv, lue par M4, M5 et M6
+            dossier = PROJECT_ROOT / "outputs" / scenario / "module_2"
+            m2.ecrire_sorties(resultat, dossier)
+            fichier = (dossier / "demande.csv").relative_to(PROJECT_ROOT).as_posix()
         st.session_state["m2_execution"] = {
             "scenario": scenario,
             "params": params.copy(),
             "resultat": resultat,
+            "fichier": fichier,
         }
+        st.session_state.setdefault("historique", []).append({
+            "heure": datetime.now().strftime("%H:%M:%S"), "module": "M2 Besoins", "scenario": scenario,
+            "statut": resultat["status"], "objectif": resultat["meta"].get("objectif"),
+            "temps_s": resultat["meta"].get("temps_resolution_s"),
+        })
+
+    def actions_gauche() -> None:
+        with st.popover("Enregistrer comme scénario", icon=":material/save:", width="stretch"):
+            libelle = st.text_input("Nom du scénario", placeholder="ex. rentrée chargée", key="m2_sc_nom")
+            desc = st.text_area("Description", height=70, key="m2_sc_desc")
+            if st.button("Enregistrer", type="primary", disabled=not libelle, key="m2_sc_ok"):
+                try:
+                    nom = _enregistrer_scenario(libelle, desc, st.session_state["m2_params_courants"])
+                    st.success(f"Scénario « {nom} » enregistré dans scenarios/.")
+                except FileExistsError as exc:
+                    st.error(str(exc))
+
+    execution = st.session_state.get("m2_execution")
+    if execution and execution["scenario"] == scenario:
+        statut_code = code_depuis_solveur(execution["resultat"]["status"])
+        libelle = execution["resultat"]["status"].capitalize()
+    elif not peut_resoudre:
+        statut_code, libelle = "donnees_manquantes", "Données indisponibles"
+    elif menus_demo:
+        statut_code, libelle = "donnees_fictives", "Prêt · données fictives"
+    else:
+        statut_code, libelle = "pret", "Prêt à résoudre"
 
     rendre_page_module(
         2,
         NOM_MODULE,
         DESCRIPTION,
         icone_mod="bar_chart",
-        statut_code="pret" if peut_resoudre else "donnees_manquantes",
-        libelle_statut="Prêt à résoudre" if peut_resoudre else "Données indisponibles",
+        statut_code=statut_code,
+        libelle_statut=libelle,
         message_etat=" ".join(messages),
         dependances=dependances,
+        libelles_dep=LIBELLES_DEP,
+        producteurs_dep=PRODUCTEURS_DEP,
+        render_actions_gauche=actions_gauche,
         render_parametres=lambda: _rendre_parametres(scenarios, noms_scenarios),
         render_resultats=_rendre_resultats,
         render_comparaison=lambda: _rendre_comparaison(
