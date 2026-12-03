@@ -1,14 +1,13 @@
-# Thème Streamlit commun (guide IHM §3). Les couleurs reprennent ui/theme.py :
-# Streamlit lit ce fichier avant tout code Python, d'où cette seule répétition.
+# Thème Streamlit commun (Guide IHM §3 et Design System centralisé).
 [theme]
 base = "light"
-primaryColor = "#F6B91A"            # jaune soleil : action principale, élément actif
-backgroundColor = "#FFFDF8"         # fond crème clair
-secondaryBackgroundColor = "#F2F6FB"
-textColor = "#1B2B45"
-linkColor = "#1F5FAD"
+primaryColor = "#F6C945"
+backgroundColor = "#F6F9FD"
+secondaryBackgroundColor = "#EAF2FC"
+textColor = "#12336B"
+linkColor = "#1B4F9C"
 borderColor = "#E3E8F0"
-baseRadius = "0.75rem"
+baseRadius = "0.875rem"
 font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap, sans-serif"
 
 [client]

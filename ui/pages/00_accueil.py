@@ -1,53 +1,118 @@
-"""Accueil : tableau de bord global (guide IHM §2). Ne lance aucune optimisation."""
+"""Accueil : tableau de bord global (Guide IHM §11 et maquette de référence)."""
+
+from __future__ import annotations
+
+import html
 
 import pandas as pd
 import streamlit as st
 
-from config.settings import OUTPUTS_DIR
+from config.settings import DATA_DIR, OUTPUTS_DIR, SCENARIOS_DIR, UI_DIR
 from ui.components.badge_statut import badge_html
-from ui.components.carte_kpi import carte_kpi, formater
-from ui.components.entete_module import titre_bloc
+from ui.components.bloc_section import barre_titre_section, carte_contenu
+from ui.components.carte_kpi import barre_kpi_unifiee, formater
+from ui.components.entete_module import entete_module
+from ui.components.messages import afficher_donnees_indisponibles
 from ui.components.navigation_principale import MODULES
+from ui.components.tableaux import afficher_tableau
 from ui.theme import icone
 
-st.markdown("### Tableau de bord")
-st.caption("Vue d'ensemble des modules et des dernières exécutions. Les KPI proviennent des sorties "
-           "enregistrées dans outputs/base/ ; aucune optimisation n'est lancée depuis cette page.")
+# ----------------------------------------------------------------------------- En-tête
+entete_module(
+    0,
+    "Tableau de bord général",
+    "Vue d'ensemble des huit modules d'optimisation et des ressources disponibles (aucun solveur lancé automatiquement).",
+    "dashboard",
+    "pret",
+    "Plateforme prête",
+)
 
-# ----------------------------------------------------------------------------- KPI globaux
-titre_bloc("Indicateurs globaux (scénario de référence)", "monitoring")
-m1 = OUTPUTS_DIR / "base" / "module_1" / "comparaison_base.csv"
-if m1.exists():
-    k = pd.read_csv(m1).set_index("kpi")
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        carte_kpi("Coût annuel du réseau (M1)", formater(k.loc["cout_total", "optimise"], "DT"), "payments")
-    with c2:
-        carte_kpi("Économie vs dépôt central (M1)", formater(k.loc["gain_vs_base", "optimise"], "%"),
-                  "savings")
-    with c3:
-        carte_kpi("Dépôts ouverts (M1)", formater(k.loc["nb_sites_ouverts", "optimise"]), "warehouse")
-    with c4:
-        carte_kpi("Demande non servie (M1)", formater(k.loc["demande_non_servie", "optimise"], "kg"),
-                  "production_quantity_limits")
-else:
-    st.info("Aucun résultat enregistré pour le scénario de référence.", icon=":material/info:")
+# ----------------------------------------------------------------------------- Indicateurs de disponibilité
+barre_titre_section("Indicateurs de disponibilité de la plateforme", "monitoring", espace_haut=False)
 
-# ----------------------------------------------------------------------------- état des modules
-titre_bloc("État des modules", "apps")
-cols = st.columns(4)
-for i, (num, (_, court, _, ic, nom, desc)) in enumerate(MODULES.items()):
-    sorties = sorted((OUTPUTS_DIR / "base" / f"module_{num}").glob("*.csv"))
-    code, lib = (("optimal", f"{len(sorties)} sortie(s) disponibles") if sorties
-                 else ("a_venir", "Pas encore de résultat"))
-    with cols[i % 4], st.container(border=True):
-        st.markdown(f'<div class="dep" style="gap:10px">{icone(ic, taille=30)}<div><b>M{num} — {nom}</b>'
-                    f'<small>{desc}</small></div></div>{badge_html(code, lib)}', unsafe_allow_html=True)
+nb_pages_modules = sum(
+    1 for fichier, *_ in MODULES.values() if (UI_DIR / "pages" / fichier).exists()
+)
+nb_sorties_base = sum(
+    1
+    for num in MODULES
+    if (OUTPUTS_DIR / "base" / f"module_{num}").exists()
+    and any((OUTPUTS_DIR / "base" / f"module_{num}").glob("*.csv"))
+)
+nb_fichiers_donnees = len(list(DATA_DIR.rglob("*.csv"))) if DATA_DIR.exists() else 0
+nb_scenarios = len(list(SCENARIOS_DIR.glob("*.json"))) if SCENARIOS_DIR.exists() else 0
 
-# ----------------------------------------------------------------------------- dernières exécutions
-titre_bloc("Dernières exécutions (session en cours)", "history")
-hist = st.session_state.get("historique", [])
-if hist:
-    st.dataframe(pd.DataFrame(hist[::-1][:10]), hide_index=True, width="stretch")
-else:
-    st.caption("Aucune optimisation lancée pendant cette session.")
+barre_kpi_unifiee(
+    [
+        {"titre": "Pages modules intégrées", "valeur": f"{nb_pages_modules} / {len(MODULES)}"},
+        {
+            "titre": "Modules avec sorties (base)",
+            "valeur": f"{nb_sorties_base} / {len(MODULES)}" if nb_sorties_base > 0 else "—",
+            "complement": "Aucun module résolu" if nb_sorties_base == 0 else "",
+        },
+        {
+            "titre": "Fichiers de données CSV",
+            "valeur": formater(nb_fichiers_donnees) if nb_fichiers_donnees > 0 else "—",
+            "complement": "Aucune donnée chargée" if nb_fichiers_donnees == 0 else "",
+        },
+        {
+            "titre": "Scénarios enregistrés",
+            "valeur": formater(nb_scenarios) if nb_scenarios > 0 else "—",
+            "complement": "Aucun scénario JSON" if nb_scenarios == 0 else "",
+        },
+    ]
+)
+
+# ----------------------------------------------------------------------------- Accès rapide et état des modules (sans carte englobante)
+barre_titre_section("Accès rapide et état des modules (M1 à M8)", "apps")
+pages_nav = st.session_state.get("_pages_nav", {})
+
+for rangee in (range(0, 4), range(4, 8)):
+    cols = st.columns(4, gap="medium")
+    modules_liste = list(MODULES.items())
+    for col_idx, mod_idx in enumerate(rangee):
+        num, (fichier, _, _, ic, nom, desc) = modules_liste[mod_idx]
+        dossier_sortie = OUTPUTS_DIR / "base" / f"module_{num}"
+        sorties = sorted(dossier_sortie.glob("*.csv")) if dossier_sortie.exists() else []
+        page_existe = (UI_DIR / "pages" / fichier).exists()
+
+        if sorties:
+            code, lib = "pret", f"{len(sorties)} sortie(s) CSV"
+        elif page_existe:
+            code, lib = "donnees_manquantes", "Page prête · sans sortie"
+        else:
+            code, lib = "a_venir", "En attente d'intégration"
+
+        with cols[col_idx]:
+            with st.container(key=f"sos_mod_item_{num}", border=True):
+                st.markdown(
+                    f'<div class="mod-grid-card">'
+                    f'<div class="mod-grid-top">'
+                    f'<div class="mod-grid-ico">{icone(ic)}</div>'
+                    f'<div>'
+                    f'<div class="mod-grid-title">M{num} — {html.escape(nom)}</div>'
+                    f'<div class="mod-grid-desc">{html.escape(desc)}</div>'
+                    f'</div>'
+                    f'</div>'
+                    f'<div class="mod-grid-foot">{badge_html(code, lib)}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                if fichier in pages_nav:
+                    st.page_link(
+                        pages_nav[fichier],
+                        label=f"Ouvrir M{num}",
+                        icon=":material/arrow_forward:",
+                        width="stretch",
+                    )
+
+# ----------------------------------------------------------------------------- Dernières exécutions
+barre_titre_section("Dernières exécutions", "history")
+with carte_contenu("acc_hist"):
+    historique = st.session_state.get("historique", [])
+    if historique:
+        afficher_tableau(pd.DataFrame(historique[::-1][:10]))
+    else:
+        afficher_donnees_indisponibles(
+            "Aucune optimisation exécutée pendant cette session. Ouvrez un module pour lancer un calcul."
+        )
