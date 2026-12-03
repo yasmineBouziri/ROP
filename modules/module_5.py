@@ -19,7 +19,7 @@ from typing import Any
 
 import pandas as pd
 
-from config.settings import PROJECT_ROOT, get_module_output_dir
+from config.settings import PROJECT_ROOT, SCENARIOS_DIR, get_module_output_dir
 
 MODULE_ID = 5
 FAMILLES = ("sec", "froid")
@@ -38,6 +38,8 @@ ENTREES: dict[str, dict[str, Any]] = {
         "source": "outputs/{scenario}/module_1/reseau.csv",
         "secours": "data/module_5/test_inputs/reseau.csv",
         "colonnes": ["site_id", "periode", "niveau_capacite", "ouvert"],
+        # fournies par M1 : capacites effectives du mois (niveau deja applique)
+        "colonnes_optionnelles": ["capacite_kg", "capacite_froid_kg"],
     },
     "affectation": {
         "source": "outputs/{scenario}/module_1/affectation.csv",
@@ -68,7 +70,17 @@ ENTREES: dict[str, dict[str, Any]] = {
         "source": "data/module_5/stock_initial.csv",
         "colonnes": ["site_id", "produit_id", "stock_kg"],
     },
+    "dons": {
+        "source": "data/module_4/dons.csv",
+        "secours": "data/module_5/test_inputs/dons.csv",
+        "colonnes": ["produit_id", "periode", "quantite_kg"],
+        "facultatif": True,   # dons en nature (nationaux), deduits de la demande par M4
+    },
 }
+
+PRODUCTEURS = {"achats": "M4 — Achats", "reseau": "M1 — Réseau", "affectation": "M1 — Réseau",
+               "demande": "M2 — Besoins", "sites": "Données maîtres", "produits": "Données maîtres",
+               "dons": "M4 — Achats"}
 
 PARAMS_DEFAUT: dict[str, Any] = {
     "time_limit": 60.0,
@@ -116,13 +128,14 @@ def _colonnes_id(colonnes: list[str]) -> list[str]:
 
 
 def _normaliser(df: pd.DataFrame, nom: str) -> pd.DataFrame:
-    """Garde les colonnes declarees, ids en texte, periodes en entier."""
+    """Garde les colonnes declarees (et les optionnelles presentes), ids en texte, periodes en entier."""
     colonnes = ENTREES[nom]["colonnes"]
+    optionnelles = ENTREES[nom].get("colonnes_optionnelles", [])
     df = df.rename(columns=lambda c: str(c).strip().lower())
     manquantes = [c for c in colonnes if c not in df.columns]
     if manquantes:
         raise ValueError(f"Entree '{nom}' : colonnes manquantes {manquantes}")
-    df = df[colonnes].copy()
+    df = df[colonnes + [c for c in optionnelles if c in df.columns]].copy()
     for c in _colonnes_id(colonnes):
         df[c] = df[c].where(df[c].isna(), df[c].astype(str).str.strip())
     if "periode" in df.columns:
@@ -130,26 +143,39 @@ def _normaliser(df: pd.DataFrame, nom: str) -> pd.DataFrame:
     return df
 
 
+def _chemins_candidats(nom: str, scenario: str) -> list[tuple[Path, str]]:
+    """(chemin, type) dans l'ordre de priorite : 'reel' (sortie amont ou donnee du module) puis 'secours'."""
+    decl = ENTREES[nom]
+    chemins = [(PROJECT_ROOT / decl["source"].format(scenario=scenario), "reel")]
+    if scenario != "base" and "{scenario}" in decl["source"]:
+        # scenario propre a M5 : les modules amont n'ont pas ete relances, on lit leurs sorties de base
+        chemins.append((PROJECT_ROOT / decl["source"].format(scenario="base"), "reel"))
+    if "secours" in decl:
+        chemins.append((PROJECT_ROOT / decl["secours"], "secours"))
+    return chemins
+
+
+def _relatif(chemin: Path) -> str:
+    try:
+        return chemin.resolve().relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return str(chemin)
+
+
 def _lire_entree(nom: str, valeur: Any, scenario: str) -> tuple[pd.DataFrame, str]:
     decl = ENTREES[nom]
     if isinstance(valeur, pd.DataFrame):
         return _normaliser(valeur, nom), "dataframe"
-    if valeur is not None:
-        chemins = [Path(valeur)]
-    else:
-        chemins = [PROJECT_ROOT / decl["source"].format(scenario=scenario)]
-        if "secours" in decl:
-            chemins.append(PROJECT_ROOT / decl["secours"])
-    for chemin in chemins:
+    chemins = [(Path(valeur), "fichier")] if valeur is not None else _chemins_candidats(nom, scenario)
+    lisibles = set(decl["colonnes"]) | set(decl.get("colonnes_optionnelles", []))
+    for chemin, _ in chemins:
         if chemin.exists():
-            df = pd.read_csv(chemin, usecols=decl["colonnes"], encoding="utf-8",
+            df = pd.read_csv(chemin, usecols=lambda c: str(c).strip().lower() in lisibles, encoding="utf-8",
                              dtype={c: str for c in _colonnes_id(decl["colonnes"])})
-            try:
-                source = chemin.resolve().relative_to(PROJECT_ROOT).as_posix()
-            except ValueError:
-                source = str(chemin)
-            return _normaliser(df, nom), source
-    raise FileNotFoundError(f"Entree '{nom}' introuvable : {[str(c) for c in chemins]}")
+            return _normaliser(df, nom), _relatif(chemin)
+    if decl.get("facultatif") and valeur is None:
+        return pd.DataFrame(columns=decl["colonnes"]), "absent (facultatif)"
+    raise FileNotFoundError(f"Entree '{nom}' introuvable : {[str(c) for c, _ in chemins]}")
 
 
 def charger_entrees(entrees: dict | None = None, scenario: str = "base") -> tuple[dict, dict]:
@@ -160,6 +186,33 @@ def charger_entrees(entrees: dict | None = None, scenario: str = "base") -> tupl
     for nom in ENTREES:
         tables[nom], sources[nom] = _lire_entree(nom, entrees.get(nom), scenario)
     return tables, sources
+
+
+def diagnostic_entrees(scenario: str = "base", entrees: dict | None = None) -> list[dict]:
+    """Etat de chaque entree, sans la charger entierement :
+    etat = ok (sortie reelle ou fournie), secours (fichier de test), optionnel_absent, manquant."""
+    entrees = entrees or {}
+    etats = []
+    for nom, decl in ENTREES.items():
+        valeur = entrees.get(nom)
+        if isinstance(valeur, pd.DataFrame):
+            manq = [c for c in decl["colonnes"] if c not in {str(x).strip().lower() for x in valeur.columns}]
+            etats.append({"nom": nom, "etat": "manquant" if manq else "ok",
+                          "chemin": f"Colonnes manquantes : {manq}" if manq else "Fichier importé"})
+            continue
+        trouve = next(((c, t) for c, t in _chemins_candidats(nom, scenario) if c.exists()), None)
+        if trouve and trouve[1] == "reel":
+            etats.append({"nom": nom, "etat": "ok", "chemin": _relatif(trouve[0])})
+        elif trouve:
+            etats.append({"nom": nom, "etat": "secours",
+                          "chemin": f"Fichier de test ({_relatif(trouve[0])}) en attendant "
+                                    f"{decl['source'].format(scenario=scenario)}"})
+        elif decl.get("facultatif"):
+            etats.append({"nom": nom, "etat": "optionnel_absent", "chemin": "Facultatif"})
+        else:
+            etats.append({"nom": nom, "etat": "manquant",
+                          "chemin": f"Attendu : {decl['source'].format(scenario=scenario)}"})
+    return etats
 
 
 def _vers_bool(v: Any) -> bool:
@@ -185,25 +238,40 @@ def _facteur_niveau(v: Any, avert: list[str]) -> float:
 # ===========================================================================
 # Parametres
 # ===========================================================================
-def fusionner_params(params: dict | None = None) -> dict:
-    """Defauts < cles du JSON de scenario < parametres explicites."""
-    params = dict(params or {})
-    p = dict(PARAMS_DEFAUT)
-    config = params.get("scenario_config")
+def params_scenario(config: dict | str | Path | None) -> dict:
+    """Traduit un JSON de scenario en parametres du module. Formats acceptes :
+    - commun : {"nom", "coefficients": {"demande", "sites_fermes", ...}, "modules": {"module_5": {...}}}
+    - a plat : {"nom", "demande": 1.1, "sites_fermes": [...], "module_5": {...}}
+    Les blocs propres au module (modules.module_5 ou module_5) l'emportent sur les coefficients communs."""
+    if config is None:
+        return {}
     if isinstance(config, (str, Path)):
         config = json.loads(Path(config).read_text(encoding="utf-8"))
-    if isinstance(config, dict):
-        bloc = dict(config)
-        bloc.update(config.get("module_5", {}) or {})
+    blocs = [config, config.get("coefficients") or {}, config.get("module_5") or {},
+             (config.get("modules") or {}).get("module_5") or {}]
+    out: dict[str, Any] = {}
+    for bloc in blocs:
         for cle, val in bloc.items():
             cible = ALIAS_SCENARIO.get(cle, cle)
             if isinstance(val, dict) and "facteur" in val:
                 val = val["facteur"]
-            if cible in PARAMS_DEFAUT and cible != "scenario_config":
-                p[cible] = val
-        if "nom" in config and "scenario" not in params:
-            p["scenario"] = config["nom"]
+            if cible in PARAMS_DEFAUT and cible not in ("scenario_config", "scenario"):
+                out[cible] = val
+    if "nom" in config:
+        out["scenario"] = str(config["nom"])
+    return out
+
+
+def fusionner_params(params: dict | None = None) -> dict:
+    """Defauts < cles du JSON de scenario < parametres explicites."""
+    params = dict(params or {})
+    p = dict(PARAMS_DEFAUT)
+    du_scenario = params_scenario(params.get("scenario_config"))
+    p.update(du_scenario)
     p.update({k: v for k, v in params.items() if k != "scenario_config"})
+    # le coefficient de demande d'un scenario n'est applique que si la demande n'est pas deja
+    # une sortie de M2 pour ce scenario (voir run)
+    p["_demande_du_scenario"] = "facteur_demande" in du_scenario and "facteur_demande" not in params
     p["sites_fermes"] = [str(s) for s in (p.get("sites_fermes") or [])]
     return p
 
@@ -240,10 +308,22 @@ def preparer_instance(tables: dict, p: dict) -> dict:
     tous_sites = sorted(sites_tab.index)
     o = {(s, t): 0 for s in tous_sites for t in T}
     niveau = {(s, t): 1.0 for s in tous_sites for t in T}
-    for r in tables["reseau"].itertuples():
+    # Si M1 fournit les capacites du mois (niveau deja applique), on les utilise directement ;
+    # sinon capacite du site candidat x facteur niveau_capacite.
+    res = tables["reseau"]
+    cap_m1 = {"sec": "capacite_kg", "froid": "capacite_froid_kg"}
+    avec_cap_m1 = all(c in res.columns for c in cap_m1.values())
+    cap_reseau: dict[tuple, float] = {}
+    for r in res.itertuples():
         if r.site_id in sites_tab.index and r.periode in T:
             o[(r.site_id, r.periode)] = 1 if _vers_bool(r.ouvert) else 0
-            niveau[(r.site_id, r.periode)] = _facteur_niveau(r.niveau_capacite, avert)
+            if avec_cap_m1:
+                for f, col in cap_m1.items():
+                    v = pd.to_numeric(getattr(r, col), errors="coerce")
+                    if pd.notna(v):
+                        cap_reseau[(r.site_id, f, r.periode)] = float(v)
+            else:
+                niveau[(r.site_id, r.periode)] = _facteur_niveau(r.niveau_capacite, avert)
     for s in p["sites_fermes"]:
         for t in T:
             if (s, t) in o:
@@ -258,6 +338,10 @@ def preparer_instance(tables: dict, p: dict) -> dict:
     dem = dem.groupby(["village_id", "produit_id", "periode"], as_index=False)["quantite_kg"].sum()
     d = {(s, q, t): 0.0 for s in S for q in P for t in T}
     non_couverte = 0.0
+    hors_affectation = sorted(set(dem["village_id"]) - set(aff.index))
+    if hors_affectation:
+        avert.append(f"villages de la demande absents de affectation.csv (demande non couverte) : "
+                     f"{hors_affectation}")
     for r in dem.itertuples():
         if r.village_id not in aff.index:
             non_couverte += r.quantite_kg
@@ -277,6 +361,23 @@ def preparer_instance(tables: dict, p: dict) -> dict:
     ach["quantite_kg"] = pd.to_numeric(ach["quantite_kg"])
     ach = ach.groupby(["site_id", "produit_id", "periode"])["quantite_kg"].sum()
     a = {(s, q, t): float(ach.get((s, q, t), 0.0)) for s in S for q in P for t in T}
+    sites_sans_achats = sorted(set(ach.index.get_level_values(0)) - set(S)) if len(ach) else []
+    if sites_sans_achats:
+        avert.append(f"achats ignores pour des sites fermes sur tout l'horizon : {sites_sans_achats}")
+
+    # Dons en nature (nationaux, M4) : repartis entre les sites au prorata de leur demande
+    dons = tables["dons"].copy()
+    dons_total = 0.0
+    if len(dons):
+        dons["quantite_kg"] = pd.to_numeric(dons["quantite_kg"])
+        dons = dons[dons["periode"].isin(T) & dons["produit_id"].isin(P)]
+        for (q, t), qte in dons.groupby(["produit_id", "periode"])["quantite_kg"].sum().items():
+            tot = sum(d[(s, q, t)] for s in S)
+            if tot <= 0 or qte <= 0:
+                continue
+            for s in S:
+                a[(s, q, t)] += qte * d[(s, q, t)] / tot
+            dons_total += qte
     cumA = {}
     for s in S:
         for q in P:
@@ -292,7 +393,8 @@ def preparer_instance(tables: dict, p: dict) -> dict:
         for f in FAMILLES:
             facteur = float(p["facteur_capacite"]) * (float(p["facteur_capacite_froid"]) if f == "froid" else 1.0)
             for t in T:
-                cap[(s, f, t)] = base[f] * niveau[(s, t)] * facteur * o[(s, t)]
+                brut = cap_reseau.get((s, f, t), base[f] * niveau[(s, t)])
+                cap[(s, f, t)] = brut * facteur * o[(s, t)]
 
     # Stock initial (ramene a la capacite de la periode 1 si necessaire)
     ini = tables["stock_initial"].copy()
@@ -319,7 +421,8 @@ def preparer_instance(tables: dict, p: dict) -> dict:
         "S": S, "P": P, "T": T, "fam": fam, "noms": noms, "o": o,
         "d": d, "a": a, "cumA": cumA, "cap": cap, "M": M, "I0": I0, "peremption": peremption,
         "h": h, "K": K, "pi": pi, "cw": cw, "SS": SS, "L": L, "sigma": float(p["penalite_secu"]),
-        "demande_non_couverte_kg": non_couverte, "avertissements": avert,
+        "demande_non_couverte_kg": non_couverte, "dons_kg": dons_total, "avertissements": avert,
+        "capacites_source": "reseau (M1)" if avec_cap_m1 else "sites_candidats x niveau_capacite",
     }
 
 
@@ -676,7 +779,8 @@ def _graphiques(det: pd.DataFrame, base: pd.DataFrame, inst: dict, v_opt: dict, 
     occ = _occupation(det, inst)[["site_id", "famille", "periode", "occupation_pct"]]
     rp = det.groupby("produit_id", as_index=False)[["rupture_kg", "perte_kg"]].sum()
     rpb = base.groupby("produit_id", as_index=False)[["rupture_kg", "perte_kg"]].sum()
-    rp = rp.merge(rpb, on="produit_id", suffixes=("", "_base"))
+    rp = rp.merge(rpb.rename(columns={"rupture_kg": "rupture_base_kg", "perte_kg": "perte_base_kg"}),
+                  on="produit_id")
     rp.insert(1, "nom", rp["produit_id"].map(noms))
     return {
         "stock_par_famille_site": {"type": "line", "data": niv,
@@ -702,17 +806,27 @@ def run(entrees: dict | None = None, params: dict | None = None) -> dict:
                             "objectif": None, "gap": None, "nb_variables": 0, "nb_binaires": 0}
     vide = {"status": None, "resultats": {"stocks": pd.DataFrame(columns=COLONNES_STOCKS)},
             "kpi": [], "graphiques": {}, "meta": meta}
+    avert_params = []
     try:
         tables, sources = charger_entrees(entrees, p["scenario"])
+        # Demande deja produite par M2 pour ce scenario : le coefficient du scenario y est deja inclus.
+        if p["_demande_du_scenario"] and sources["demande"].startswith(f"outputs/{p['scenario']}/") \
+                and float(p["facteur_demande"]) != 1.0:
+            avert_params.append(f"coefficient de demande du scenario ({p['facteur_demande']}) non applique : "
+                                f"la demande de M2 ({sources['demande']}) l'inclut deja")
+            p["facteur_demande"] = 1.0
         inst = preparer_instance(tables, p)
     except (ValueError, FileNotFoundError, KeyError) as exc:
         vide["status"] = "ERREUR_ENTREES"
         meta["erreur"] = str(exc)
         return vide
     meta["sources"] = sources
-    meta["avertissements"] = inst["avertissements"]
+    meta["avertissements"] = avert_params + inst["avertissements"]
     meta["demande_non_couverte_kg"] = round(inst["demande_non_couverte_kg"], 3)
-    meta["params"] = {k: v for k, v in p.items() if k != "scenario_config"}
+    meta["dons_kg"] = round(inst["dons_kg"], 3)
+    meta["capacites_source"] = inst["capacites_source"]
+    meta["sites_ouverts"] = inst["S"]
+    meta["params"] = {k: v for k, v in p.items() if not k.startswith("_") and k != "scenario_config"}
 
     if not inst["S"]:
         vide["status"] = "AUCUN_SITE_OUVERT"
@@ -772,15 +886,43 @@ def scenarios_defaut(entrees: dict | None = None) -> dict[str, dict]:
     }
 
 
+def lister_scenarios_json(dossier: Path | None = None) -> list[str]:
+    """Noms des scenarios de scenarios/*.json qui concernent M5 : portee commune (ou absente)
+    ou module_5, ou contenant un bloc module_5."""
+    dossier = dossier or SCENARIOS_DIR
+    noms = []
+    for f in sorted(dossier.glob("*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        portee = d.get("portee", "commun")
+        propre = "module_5" in d or "module_5" in (d.get("modules") or {})
+        if portee in ("commun", "module_5") or propre:
+            noms.append(f.stem)
+    return noms
+
+
+def charger_scenario(nom: str, dossier: Path | None = None) -> dict:
+    """Contenu de scenarios/<nom>.json ; scenario de reference neutre si absent."""
+    chemin = (dossier or SCENARIOS_DIR) / f"{nom}.json"
+    if chemin.exists():
+        return json.loads(chemin.read_text(encoding="utf-8"))
+    return {"nom": nom, "description": "Scénario de référence : données par défaut.", "coefficients": {}}
+
+
 def comparer_scenarios(entrees: dict | None = None, scenarios: dict[str, dict] | None = None,
                        params: dict | None = None) -> pd.DataFrame:
-    """Lance run() pour chaque scenario et renvoie un tableau comparatif des KPI."""
+    """Lance run() pour chaque scenario et renvoie un tableau comparatif des KPI.
+    Chaque scenario est un dict de parametres, ou un JSON de scenario (cles coefficients/modules)."""
     scenarios = scenarios if scenarios is not None else scenarios_defaut(entrees)
     cols = ["cout_total", "cout_stockage", "cout_lancement", "cout_rupture", "cout_perte",
             "cout_stock_secu", "taux_service_pct", "rupture_totale_kg", "perte_totale_kg",
             "nb_commandes", "occupation_max_froid_pct", "cout_total_base", "gain_cout_total_pct"]
     lignes = []
     for nom, sp in scenarios.items():
+        if "coefficients" in sp or "modules" in sp:
+            sp = {"scenario_config": sp}
         prm = {"ecrire": False, **(params or {}), **sp}
         res = run(entrees, prm)
         k = {e["nom"]: e["valeur"] for e in res["kpi"]}

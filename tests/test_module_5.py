@@ -138,7 +138,7 @@ def test_entrees_invalides():
     assert "quantite_kg" in res["meta"]["erreur"]
 
 
-def test_scenario_json():
+def test_scenario_json_a_plat():
     p = m5.fusionner_params({"scenario_config": {"nom": "crise", "demande": {"facteur": 1.2},
                                                  "sites_fermes": ["S02"], "module_5": {"penalite_secu": 2}},
                              "time_limit": 30})
@@ -147,6 +147,77 @@ def test_scenario_json():
     assert p["penalite_secu"] == 2
     assert p["scenario"] == "crise"
     assert p["time_limit"] == 30
+
+
+def test_scenario_json_format_commun():
+    """Format commun de l'equipe : coefficients + modules.module_5 (prioritaire)."""
+    sc = {"nom": "m5_test", "portee": "module_5",
+          "coefficients": {"demande": 1.2, "cout_transport": 1.0, "prix_denrees": 1.0, "budget": 1.0,
+                           "sites_fermes": ["S03"]},
+          "modules": {"module_5": {"facteur_capacite_froid": 0.7, "rupture_autorisee": False}}}
+    p = m5.fusionner_params({"scenario_config": sc})
+    assert p["facteur_demande"] == 1.2 and p["_demande_du_scenario"]
+    assert p["sites_fermes"] == ["S03"]
+    assert p["facteur_capacite_froid"] == 0.7
+    assert p["rupture_autorisee"] is False
+    assert p["scenario"] == "m5_test"
+    # un parametre explicite l'emporte sur le scenario
+    assert m5.fusionner_params({"scenario_config": sc, "facteur_demande": 1.0})["facteur_demande"] == 1.0
+
+
+def test_capacites_de_m1_dans_reseau():
+    """Format de M1 : niveau_capacite est un niveau (0, 1, 2...) et reseau.csv donne les capacites du mois.
+    Capacite froide 2 kg dans reseau (alors que le site candidat en a 100) + ruptures interdites
+    => infaisable : la capacite de M1 est bien utilisee, le niveau n'est pas pris comme facteur."""
+    entrees = petite_instance(achats_p02=(5, 5, 5))
+    entrees["reseau"] = entrees["reseau"].assign(niveau_capacite=2, capacite_kg=100.0, capacite_froid_kg=2.0)
+    res = m5.run(entrees, {**PARAMS_PETITS, "rupture_autorisee": False})
+    assert res["status"] == "INFEASIBLE"
+    # meme instance avec une capacite froide suffisante : realisable malgre niveau_capacite = 2
+    entrees["reseau"]["capacite_froid_kg"] = 100.0
+    res = m5.run(entrees, {**PARAMS_PETITS, "rupture_autorisee": False})
+    assert res["status"] == "OPTIMAL"
+    assert res["meta"]["capacites_source"] == "reseau (M1)"
+
+
+def test_dons_ajoutes_aux_disponibilites():
+    """5 kg de dons de P02 en periode 2 comblent le trou d'achat : plus de rupture.
+    P01 inchange (60) + P02 commande chaque mois (3 x 10 = 30) = 90."""
+    entrees = petite_instance()
+    entrees["dons"] = pd.DataFrame({"produit_id": ["P02"], "periode": [2], "quantite_kg": [5.0]})
+    res = m5.run(entrees, PARAMS_PETITS)
+    assert res["status"] == "OPTIMAL"
+    assert res["meta"]["objectif"] == pytest.approx(90.0, abs=1e-6)
+    assert res["resultats"]["stocks"]["rupture_kg"].sum() == 0
+    assert res["meta"]["dons_kg"] == 5.0
+
+
+def test_village_sans_affectation_signale():
+    entrees = petite_instance()
+    extra = pd.DataFrame({"village_id": ["V99"], "produit_id": ["P01"], "periode": [1], "quantite_kg": [7.0]})
+    entrees["demande"] = pd.concat([entrees["demande"], extra], ignore_index=True)
+    res = m5.run(entrees, PARAMS_PETITS)
+    assert res["meta"]["demande_non_couverte_kg"] == 7.0
+    assert any("V99" in a for a in res["meta"]["avertissements"])
+
+
+def test_diagnostic_entrees():
+    etats = {d["nom"]: d for d in m5.diagnostic_entrees("base")}
+    assert set(etats) == set(m5.ENTREES)
+    assert all(d["etat"] in ("ok", "secours", "optionnel_absent") for d in etats.values())
+    mauvais = petite_instance()["demande"].drop(columns="quantite_kg")
+    etats = {d["nom"]: d for d in m5.diagnostic_entrees("base", {"demande": mauvais})}
+    assert etats["demande"]["etat"] == "manquant"
+
+
+def test_fichiers_scenarios_m5():
+    """Les scenarios m5_*.json de scenarios/ sont lus et resolus sans erreur."""
+    noms = [n for n in m5.lister_scenarios_json() if n.startswith("m5_")]
+    assert len(noms) >= 4
+    table = m5.comparer_scenarios(scenarios={n: m5.charger_scenario(n) for n in noms})
+    assert set(table["status"]) <= {"OPTIMAL", "TIME_LIMIT", "INFEASIBLE"}
+    statuts = dict(zip(table["scenario"], table["status"]))
+    assert statuts["m5_chambre_froide_reduite"] == "OPTIMAL"
 
 
 # ---------------------------------------------------------------------------
@@ -166,7 +237,8 @@ def test_contrat_sortie(resultat_complet):
     assert res["status"] in ("OPTIMAL", "TIME_LIMIT")
     st = res["resultats"]["stocks"]
     assert list(st.columns) == m5.COLONNES_STOCKS
-    assert len(st) == 6 * 15 * 12
+    nb_produits = st["produit_id"].nunique()
+    assert len(st) == len(res["meta"]["sites_ouverts"]) * nb_produits * 12
     for c in ("site_id", "produit_id"):
         assert st[c].map(type).eq(str).all()
     assert pd.api.types.is_integer_dtype(st["periode"])

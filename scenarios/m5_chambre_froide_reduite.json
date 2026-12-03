@@ -1,0 +1,17 @@
+{
+  "nom": "m5_chambre_froide_reduite",
+  "description": "Capacité des chambres froides réduite de 30 % (panne partielle).",
+  "portee": "module_5",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_5": {
+      "facteur_capacite_froid": 0.7
+    }
+  }
+}

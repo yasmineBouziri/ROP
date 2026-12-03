@@ -72,15 +72,22 @@ Le dictionnaire `ENTREES` déclare, pour chaque entrée, `source`, `secours` et 
 | Nom | Source (repli) | Colonnes | Unités |
 |---|---|---|---|
 | achats | `outputs/<scenario>/module_4/achats.csv` | fournisseur_id, site_id, produit_id, periode, quantite_kg, cout_dt | kg, DT |
-| reseau | `outputs/<scenario>/module_1/reseau.csv` | site_id, periode, niveau_capacite, ouvert | facteur, 0/1 |
+| reseau | `outputs/<scenario>/module_1/reseau.csv` | site_id, periode, niveau_capacite, ouvert (+ capacite_kg, capacite_froid_kg si fournies par M1) | niveau, 0/1, kg |
 | affectation | `outputs/<scenario>/module_1/affectation.csv` | village_id, site_principal, site_secours | – |
 | demande | `outputs/<scenario>/module_2/demande.csv` | village_id, produit_id, periode, quantite_kg | kg |
 | sites | `data/master/sites_candidats.csv` | site_id, capacite_kg, capacite_froid_kg | kg |
 | produits | `data/master/produits.csv` | produit_id, nom, famille, besoin_froid | – |
 | stock_params | `data/module_5/stock_params.csv` | produit_id, duree_vie_periodes, cout_stock_kg, cout_lancement, stock_secu_kg, cout_perte_kg, penalite_rupture_kg | mois, DT/kg/mois, DT, kg, DT/kg |
 | stock_initial | `data/module_5/stock_initial.csv` | site_id, produit_id, stock_kg | kg |
+| dons *(facultatif)* | `data/module_4/dons.csv` | produit_id, periode, quantite_kg | kg |
 
-`niveau_capacite` : une valeur numérique est un **facteur multiplicatif** de la capacité. Les libellés sont convertis ainsi : `petit`/`faible` 0,5 ; `moyen` 0,75 ; `normal`/`grand`/`eleve` 1,0 ; `etendu` 1,25 ; `ferme` 0. Un libellé inconnu donne 1,0 et un avertissement.
+Ordre de lecture des sorties amont : `outputs/<scenario>/...`, puis `outputs/base/...` (scénario propre à M5, où les modules amont n'ont pas été relancés), puis le fichier de test de `data/module_5/test_inputs/`. `diagnostic_entrees()` indique pour chaque entrée laquelle est utilisée.
+
+**Capacités.** Quand `reseau.csv` contient `capacite_kg` et `capacite_froid_kg`, comme la sortie de M1, ces capacités du mois sont utilisées directement : le niveau y est déjà appliqué, et `niveau_capacite` est alors un niveau (0, 1, 2…), pas un facteur. Sinon, la capacité vaut celle de `sites_candidats.csv` × `niveau_capacite`, lu comme un facteur multiplicatif. Dans ce cas, les libellés sont convertis ainsi : `petit`/`faible` 0,5 ; `moyen` 0,75 ; `normal`/`grand`/`eleve` 1,0 ; `etendu` 1,25 ; `ferme` 0. Un libellé inconnu donne 1,0 et un avertissement.
+
+**Dons.** M4 déduit les dons en nature (nationaux, par produit et par mois) de la demande avant d'acheter. M5 les ajoute donc aux quantités disponibles `a[s,p,t]`, réparties entre les sites ouverts au prorata de leur demande du mois.
+
+**Villages hors affectation.** Une demande de village absent de `affectation.csv` est exclue du modèle. Elle est comptée dans `demande_non_couverte_kg`, avec un avertissement qui liste les villages concernés.
 
 ## 5. Sortie
 
@@ -127,7 +134,14 @@ Si le modèle est infaisable, le statut vaut `INFEASIBLE` et les résultats sont
 | verbose | False | journal Gurobi |
 | scenario_config | None | dict ou chemin JSON de scénario |
 
-Ordre de priorité : valeurs par défaut < JSON de scénario < paramètres explicites. Les clés JSON reconnues sont les noms de paramètres ci-dessus et les alias `demande`, `capacite`, `capacite_froid`, `duree_vie` et `cout_stockage`. Leur valeur est un nombre ou `{"facteur": x}`. Un bloc `"module_5": {...}` est aussi accepté.
+Ordre de priorité : valeurs par défaut < JSON de scénario < paramètres explicites. Deux formats de JSON sont acceptés :
+
+- **format commun** : `{"nom", "description", "portee", "coefficients": {"demande", "sites_fermes", ...}, "modules": {"module_5": {...}}}` ;
+- **format à plat** : `{"nom", "demande": 1.1, "sites_fermes": [...], "module_5": {...}}`.
+
+Les clés reconnues sont les noms de paramètres ci-dessus et les alias `demande`, `capacite`, `capacite_froid`, `duree_vie` et `cout_stockage`. Leur valeur est un nombre ou `{"facteur": x}`. Le bloc propre au module l'emporte sur les coefficients communs.
+
+Quand la demande vient déjà de M2 pour ce scénario (`outputs/<scenario>/module_2/demande.csv`), le coefficient `demande` du scénario y est déjà inclus. Il n'est donc pas réappliqué, et un avertissement le signale. M4 suit la même règle.
 
 ## 7. Exécution
 
@@ -141,9 +155,33 @@ python -m modules.module_5
 # depuis Python
 python -c "from modules.module_5 import run, tableau_kpi; r = run(None, {'scenario': 'base'}); print(r['status']); print(tableau_kpi(r))"
 
-# tests
-python -m pytest tests/test_module_5.py -v
+# tests du modèle, puis de la page (ignorés tant que l'IHM commune de main est absente)
+python -m pytest tests/test_module_5.py tests/test_ui_module_5.py -v
+
+# interface complète (page « M5 Stocks » dans la barre de navigation)
+streamlit run app.py
 ```
+
+## 7 bis. Interface (`ui/pages/05_module_05_stocks.py`)
+
+La page suit le template commun du guide IHM et réutilise les composants de `ui/components/`, sans copie locale.
+
+- **En-tête** : statut (prêt, données fictives, données manquantes, optimal, infaisable…).
+- **1. Scénario et hypothèses** :
+  - choix d'un scénario de `scenarios/` ;
+  - curseurs pour la demande, les capacités, la capacité froide, la durée de vie et le coût de stockage ;
+  - pénalité de sécurité σ, sites fermés, ruptures autorisées, temps limite et gap ;
+  - import de CSV ;
+  - « Enregistrer comme scénario », qui écrit `scenarios/m5_<nom>.json` au format commun.
+- **Dépendances** : chaque entrée avec son état (sortie réelle, fichier de test, manquant) et son module producteur.
+- **Résoudre** : lance `run()`, écrit `stocks.csv` et ajoute une ligne à l'historique de session. Rien n'est lancé à l'ouverture.
+- **2. Résultats** :
+  - les KPI comparés à la solution de base ;
+  - les graphiques : coûts, stock par site et famille, stock / entrées / demande d'un produit, carte de chaleur d'occupation, ruptures et pertes ;
+  - les tableaux : stocks, plan de commandes, solution de base, indicateurs ;
+  - l'export en ZIP de CSV ou en Excel.
+  - Si le modèle est infaisable, l'IIS est affiché dans « Détails du diagnostic ».
+- **3. Comparaison des scénarios** : résout les scénarios choisis et les affiche dans un tableau comparatif.
 
 ## 8. Scénarios
 
@@ -157,6 +195,16 @@ python -m pytest tests/test_module_5.py -v
 
 Les achats de M4 restant inchangés, une hausse de la demande ou la fermeture d'un site se traduit surtout par des ruptures.
 
+Le dossier `scenarios/` contient aussi des fichiers propres à M5, au format commun (`portee: module_5`), proposés dans l'interface :
+
+| Fichier | Contenu |
+|---|---|
+| `m5_hausse_demande_20.json` | demande × 1,2 |
+| `m5_panne_site_s01.json` | S01 fermé toute l'année |
+| `m5_chambre_froide_reduite.json` | capacité froide × 0,7 |
+| `m5_duree_vie_reduite.json` | durée de vie × 0,5 |
+| `m5_ruptures_interdites.json` | r = 0, souvent infaisable : illustre l'IIS |
+
 ## 9. Solution de base (référence sans solveur)
 
 `solution_base()` simule une politique naïve. Chaque mois où le site est ouvert, elle commande une quantité fixe `x` égale à la demande moyenne du couple (site, produit), dans la limite des achats déjà reçus. Une commande est donc lancée presque chaque mois. Elle simule ensuite le bilan avec les mêmes règles que le modèle :
@@ -169,9 +217,23 @@ Ses coûts sont calculés avec les mêmes coefficients que l'optimisation.
 
 ## 10. Données de test
 
-`data/module_5/generate_test_data.py` (graine 42) produit une instance de 6 sites, 10 villages, 15 produits et 12 mois. Les produits secs sont : semoule, pâtes, riz, huile, sucre, lait UHT, concentré de tomate, pois chiches et farine. Les produits froids sont : lait frais, yaourt, viande bovine congelée, poulet congelé, légumes frais et fromage. Toutes les hypothèses (population, consommation, saisonnalité Ramadan / été / rentrée, prix, coûts, capacités, lots d'achat) sont documentées en tête du script.
+`data/module_5/generate_test_data.py` (graine 42) produit une instance qui utilise les identifiants des données maîtres de l'équipe :
 
-Tant que `data/master/` est vide, les fichiers `sites_candidats.csv` et `produits.csv` de `test_inputs/` sont utilisés en repli.
+- 12 produits P01–P12 (Riz, Pâtes, Semoule, Huile, Lait, Sucre, Légumes, Fruits, Viande et volaille, Œufs, Hygiène, Fournitures scolaires) ;
+- 5 sites S01–S05 ;
+- 8 villages V01–V08 ;
+- 12 mois.
+
+Les fichiers de `test_inputs/` ont exactement les formats de sortie de M1 (`reseau.csv` avec ses capacités, `affectation.csv`), de M2 (`demande.csv`) et de M4 (`achats.csv`, `dons.csv`). Le réseau imite la sortie de base de M1 :
+
+- S01 au niveau 2 ;
+- S02 fermé de janvier à mars, puis au niveau 1 ;
+- S03 au niveau 1 ;
+- S04 et S05 fermés.
+
+Toutes les hypothèses (consommation, saisonnalité, prix, coûts, durées de vie, lots d'achat, dons) sont documentées en tête du script.
+
+Les sorties réelles des modules amont et `data/master/` sont toujours prioritaires. Les fichiers de `test_inputs/` ne servent que tant qu'elles n'existent pas.
 
 ## 11. Limites
 
@@ -181,3 +243,4 @@ Tant que `data/master/` est vide, les fichiers `sites_candidats.csv` et `produit
 - La capacité (5) porte sur `I[t−1] + x[t]`, c'est-à-dire tout ce qui entre dans le mois est supposé présent en même temps. C'est prudent pour des périodes mensuelles.
 - Il n'y a pas de transfert entre sites. Si le site principal et le site de secours sont tous deux fermés, la demande sort du modèle et est signalée dans `demande_non_couverte_kg`.
 - Si le stock initial dépasse la capacité de la période 1 (par exemple quand la capacité est réduite), il est ramené à cette capacité et un avertissement est ajouté.
+- **Cohérence des données amont** : M5 suppose que les achats de M4 ont été calculés sur la même demande que celle de M2. Si ce n'est pas le cas, par exemple si M4 a utilisé une demande factice, les écarts apparaissent comme des ruptures dans M5.
