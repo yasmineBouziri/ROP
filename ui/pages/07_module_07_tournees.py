@@ -117,7 +117,7 @@ def _charger_entrees_defaut(scenario: str = "base7") -> tuple[dict[str, pd.DataF
 
 def _sauvegarder_sorties_m7(scenario: str, resultats: dict[str, pd.DataFrame]) -> Path:
     """Écrit les CSV produits par M7 dans outputs/<scenario>/module_7/."""
-    dossier = get_module_output_dir(scenario or "base7", 7)
+    dossier = get_module_output_dir("base" if scenario in (None, "", "base7") else scenario, 7)
     dossier.mkdir(parents=True, exist_ok=True)
     for nom, df in resultats.items():
         if isinstance(df, pd.DataFrame):
