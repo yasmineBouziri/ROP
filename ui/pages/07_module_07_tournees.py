@@ -8,8 +8,13 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from config.settings import SCENARIOS_DIR
-from modules.module_7 import ENTREES, appliquer_scenario, run
+from config.settings import SCENARIOS_DIR, get_module_output_dir
+from modules.module_7 import (
+    ENTREES,
+    appliquer_scenario,
+    resoudre_chemin_entree,
+    run,
+)
 from ui.components.badge_statut import code_depuis_solveur
 from ui.components.bloc_section import carte_contenu, sous_titre
 from ui.components.carte_kpi import barre_kpi_unifiee
@@ -28,41 +33,96 @@ from ui.components.zone_export import zone_export
 
 
 def _lister_scenarios() -> list[str]:
+    """Retourne les scénarios compatibles avec M7 (portée commune ou module_7)."""
     if not SCENARIOS_DIR.exists():
-        return ["base"]
-    noms = sorted(p.stem for p in SCENARIOS_DIR.glob("*.json"))
-    if "base" in noms:
-        noms.remove("base")
-        noms.insert(0, "base")
-    return noms or ["base"]
+        return ["base7"]
+    noms = []
+    for p in sorted(SCENARIOS_DIR.glob("*.json")):
+        try:
+            brut = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(brut, dict):
+            continue
+        portee = str(brut.get("portee", "commun"))
+        if portee in ("commun", "module_7", "m7") or "module_7" in brut.get("modules", {}):
+            noms.append(p.stem)
+    for ref in ("base", "base7"):
+        if ref in noms:
+            noms.remove(ref)
+            noms.insert(0, ref)
+    return noms or ["base7"]
 
 
 def _charger_json_scenario(nom: str) -> dict:
     chemin = SCENARIOS_DIR / f"{nom}.json"
     if chemin.exists():
-        return json.loads(chemin.read_text(encoding="utf-8"))
+        try:
+            return json.loads(chemin.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
     return {}
 
 
-def _charger_entrees_defaut() -> tuple[dict[str, pd.DataFrame], list[dict]]:
+def _charger_entrees_defaut(scenario: str = "base7") -> tuple[dict[str, pd.DataFrame], list[dict]]:
+    """Charge les entrées M7 (avec repli sur le fichier de secours et les imports CSV)."""
     entrees: dict[str, pd.DataFrame] = {}
     deps: list[dict] = []
     for nom, spec in ENTREES.items():
-        chemin = Path(spec["fichier"])
-        if chemin.exists():
+        fichier_imp = st.session_state.get(f"m7_imp_{nom}")
+        if fichier_imp is not None:
+            try:
+                fichier_imp.seek(0)
+                df = pd.read_csv(fichier_imp)
+                manquantes = [c for c in spec["colonnes"] if c not in df.columns]
+                if manquantes:
+                    deps.append(
+                        {"nom": nom, "etat": "manquant", "chemin": f"Colonnes manquantes : {manquantes}"}
+                    )
+                else:
+                    entrees[nom] = df[spec["colonnes"]].copy()
+                    deps.append({"nom": nom, "etat": "ok", "chemin": "Fichier importé"})
+            except Exception as exc:
+                deps.append({"nom": nom, "etat": "manquant", "chemin": f"Erreur lecture : {exc}"})
+            continue
+
+        chemin, etat = resoudre_chemin_entree(nom, spec, scenario=scenario)
+        if etat in ("ok", "secours") and chemin.exists():
             try:
                 df = pd.read_csv(chemin)
                 manquantes = [c for c in spec["colonnes"] if c not in df.columns]
                 if manquantes:
-                    deps.append({"nom": nom, "etat": "manquant", "chemin": f"Colonnes manquantes : {manquantes}"})
+                    deps.append(
+                        {"nom": nom, "etat": "manquant", "chemin": f"Colonnes manquantes : {manquantes}"}
+                    )
                 else:
                     entrees[nom] = df[spec["colonnes"]].copy()
-                    deps.append({"nom": nom, "etat": "ok", "chemin": str(chemin.name)})
+                    deps.append(
+                        {
+                            "nom": nom,
+                            "etat": etat,
+                            "chemin": (
+                                f"{chemin.name} (secours)"
+                                if etat == "secours"
+                                else str(chemin.name)
+                            ),
+                        }
+                    )
             except Exception as exc:
                 deps.append({"nom": nom, "etat": "manquant", "chemin": f"Erreur lecture : {exc}"})
         else:
-            deps.append({"nom": nom, "etat": "manquant", "chemin": str(chemin.name)})
+            deps.append({"nom": nom, "etat": "manquant", "chemin": str(Path(spec["fichier"]).name)})
     return entrees, deps
+
+
+def _sauvegarder_sorties_m7(scenario: str, resultats: dict[str, pd.DataFrame]) -> Path:
+    """Écrit les CSV produits par M7 dans outputs/<scenario>/module_7/."""
+    dossier = get_module_output_dir(scenario or "base7", 7)
+    dossier.mkdir(parents=True, exist_ok=True)
+    for nom, df in resultats.items():
+        if isinstance(df, pd.DataFrame):
+            df.to_csv(dossier / f"{nom}.csv", index=False, encoding="utf-8")
+    return dossier
 
 
 def _construire_donnees_carte(df_carte: pd.DataFrame, periode: int) -> dict:
@@ -107,44 +167,33 @@ def _construire_donnees_carte(df_carte: pd.DataFrame, periode: int) -> dict:
 def main() -> None:
     _, _, _, icone_mod, nom_mod, desc_mod = MODULES[7]
 
-    entrees_base, deps = _charger_entrees_defaut()
-    toutes_ok = len(entrees_base) == len(ENTREES)
-
-    # Permettre l'import dynamique des fichiers CSV propres à M7 (vehicules, fenetres)
-    imports = controles_import_csv(
-        "m7",
-        [
-            {"nom": "vehicules", "label": "Importer vehicules.csv (optionnel)", "colonnes": ENTREES["vehicules"]["colonnes"]},
-            {"nom": "fenetres", "label": "Importer fenetres.csv (optionnel)", "colonnes": ENTREES["fenetres"]["colonnes"]},
-        ],
-    )
-    for k, df_imp in imports.items():
-        if df_imp is not None:
-            entrees_base[k] = df_imp[ENTREES[k]["colonnes"]].copy()
-            for d in deps:
-                if d["nom"] == k:
-                    d["etat"] = "ok"
-                    d["chemin"] = "Fichier importé"
-    toutes_ok = len(entrees_base) == len(ENTREES)
-
     scenarios_dispo = _lister_scenarios()
+    if st.session_state.get("m7_scen_actif") not in scenarios_dispo:
+        st.session_state["m7_scen_actif"] = scenarios_dispo[0]
+    scen_courant = st.session_state["m7_scen_actif"]
+
+    entrees_base, deps = _charger_entrees_defaut(scen_courant)
+    toutes_ok = len(entrees_base) == len(ENTREES)
+    a_secours = any(d["etat"] == "secours" for d in deps)
 
     def render_parametres() -> None:
         c1, c2 = st.columns(2, gap="medium")
         scen_actif = c1.selectbox(
             "Scénario à exécuter",
             scenarios_dispo,
-            index=0,
             key="m7_scen_actif",
         )
-        avec_temps = c2.checkbox(
+        c2.checkbox(
             "Activer les contraintes horaires (fenêtres + retour ≤ 19h)",
             value=True,
             key="m7_avec_temps",
         )
+        desc_sc = _charger_json_scenario(scen_actif).get("description", "")
+        if desc_sc:
+            st.caption(desc_sc)
 
         c3, c4, c5 = st.columns(3, gap="medium")
-        mult_cout = c3.number_input(
+        c3.number_input(
             "Multiplicateur coût km",
             min_value=0.1,
             max_value=5.0,
@@ -152,7 +201,7 @@ def main() -> None:
             step=0.1,
             key="m7_mult_cout",
         )
-        time_limit = c4.number_input(
+        c4.number_input(
             "Limite temps solveur (s)",
             min_value=5,
             max_value=300,
@@ -160,7 +209,7 @@ def main() -> None:
             step=5,
             key="m7_time_limit",
         )
-        mip_gap = c5.number_input(
+        c5.number_input(
             "Tolérance MIPGap (%)",
             min_value=0.0,
             max_value=10.0,
@@ -177,15 +226,31 @@ def main() -> None:
             key="m7_veh_panne",
         )
 
+        with st.expander("Import de données (remplace les fichiers par défaut)", icon=":material/upload_file:"):
+            st.caption("Fichiers CSV UTF-8. Ils remplacent les fichiers par défaut pour cette session.")
+            controles_import_csv(
+                {
+                    "vehicules": ENTREES["vehicules"],
+                    "fenetres": ENTREES["fenetres"],
+                },
+                cle_prefixe="m7_imp",
+                nb_colonnes=2,
+            )
+
     def on_resoudre() -> None:
-        scen_nom = st.session_state.get("m7_scen_actif", "base")
-        scen_cfg = _charger_json_scenario(scen_nom)
-        scen_cfg["cout_transport"] = scen_cfg.get("cout_transport", 1.0) * float(st.session_state.get("m7_mult_cout", 1.0))
+        scen_nom = st.session_state.get("m7_scen_actif", scenarios_dispo[0])
+        scen_cfg = dict(_charger_json_scenario(scen_nom))
+        coefs = scen_cfg.get("coefficients", {}) if isinstance(scen_cfg.get("coefficients"), dict) else {}
+        cout_base = scen_cfg.get("cout_transport", coefs.get("cout_transport", 1.0))
+        scen_cfg["cout_transport"] = float(cout_base) * float(st.session_state.get("m7_mult_cout", 1.0))
         pannes_ui = st.session_state.get("m7_veh_panne", [])
         if pannes_ui:
-            scen_cfg["vehicules_indisponibles"] = list(set(scen_cfg.get("vehicules_indisponibles", []) + pannes_ui))
+            scen_cfg["vehicules_indisponibles"] = list(
+                set(scen_cfg.get("vehicules_indisponibles", []) + pannes_ui)
+            )
 
-        entrees_run = appliquer_scenario(entrees_base, scen_cfg)
+        entrees_scen, _ = _charger_entrees_defaut(scen_nom)
+        entrees_run = appliquer_scenario(entrees_scen, scen_cfg)
         params = {
             "avec_temps": bool(st.session_state.get("m7_avec_temps", True)),
             "time_limit": int(st.session_state.get("m7_time_limit", 60)),
@@ -193,8 +258,26 @@ def main() -> None:
         }
         with st.spinner("Résolution Gurobi en cours sur les 12 périodes..."):
             sortie = run(entrees_run, params)
+        dossier_sortie = None
+        if sortie.get("resultats") and any(
+            isinstance(df, pd.DataFrame) and not df.empty for df in sortie["resultats"].values()
+        ):
+            dossier_sortie = _sauvegarder_sorties_m7(scen_nom, sortie["resultats"])
+
         st.session_state["m7_resultat"] = sortie
         st.session_state["m7_scenario_execute"] = scen_nom
+        st.session_state["m7_dossier_sortie"] = str(dossier_sortie) if dossier_sortie else None
+        st.session_state.setdefault("historique", []).append(
+            {
+                "module": "M7 Tournées",
+                "scenario": scen_nom,
+                "statut": sortie.get("status", "INCONNU"),
+                "heure": pd.Timestamp.now().strftime("%d/%m/%Y %H:%M"),
+                "objectif": sortie.get("meta", {}).get("objectif"),
+                "temps_s": sortie.get("meta", {}).get("temps_resolution_s"),
+            }
+        )
+        st.rerun()
 
     def render_resultats() -> None:
         sortie = st.session_state.get("m7_resultat")
@@ -214,10 +297,12 @@ def main() -> None:
 
         statut = sortie.get("status", "INCONNU")
         meta = sortie.get("meta", {})
+        scen_exec = st.session_state.get("m7_scenario_execute", scenarios_dispo[0])
         if statut == "OPTIMAL":
             afficher_succes(
                 f"Résolution optimale sur {meta.get('periodes_resolues', 0)}/12 périodes "
-                f"en {meta.get('temps_resolution_s', 0)} s (scénario : {st.session_state.get('m7_scenario_execute', 'base')})."
+                f"en {meta.get('temps_resolution_s', 0)} s (scénario : {scen_exec}). "
+                f"Fichiers enregistrés dans outputs/{scen_exec}/module_7/."
             )
         elif statut == "INFAISABLE":
             afficher_avertissement(
@@ -233,7 +318,7 @@ def main() -> None:
                 {
                     "titre": k["nom"].replace("_", " ").capitalize(),
                     "valeur": f"{k['valeur']} {k['unite']}".strip(),
-                    "sous_titre": k.get("description", ""),
+                    "aide": k.get("description", ""),
                 }
                 for k in kpis[:4]
             ]
@@ -244,7 +329,7 @@ def main() -> None:
                     {
                         "titre": k["nom"].replace("_", " ").capitalize(),
                         "valeur": f"{k['valeur']} {k['unite']}".strip(),
-                        "sous_titre": k.get("description", ""),
+                        "aide": k.get("description", ""),
                     }
                     for k in kpis[4:]
                 ]
@@ -275,7 +360,9 @@ def main() -> None:
         st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
         with carte_contenu("tab_m7"):
             sous_titre("Détail des tournées et coûts", "table_chart")
-            onglet1, onglet2, onglet3 = st.tabs(["Tournées (tournees.csv)", "Résumé par tournée", "Coûts mensuels (couts_transport.csv)"])
+            onglet1, onglet2, onglet3 = st.tabs(
+                ["Tournées (tournees.csv)", "Résumé par tournée", "Coûts mensuels (couts_transport.csv)"]
+            )
             with onglet1:
                 afficher_tableau(resultats.get("tournees"))
             with onglet2:
@@ -286,7 +373,7 @@ def main() -> None:
         st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
         with carte_contenu("export_m7"):
             sous_titre("Export des résultats", "download")
-            zone_export(resultats, kpis, nom_fichier="m7_tournees_resultats")
+            zone_export(resultats, kpis, nom_fichier=f"m7_tournees_{scen_exec}")
 
     def sur_comparer(ref: str, autres: list[str]) -> pd.DataFrame | None:
         if not toutes_ok:
@@ -296,7 +383,8 @@ def main() -> None:
         with st.spinner("Calcul de la comparaison des scénarios..."):
             for nom in noms:
                 cfg = _charger_json_scenario(nom)
-                out = run(appliquer_scenario(entrees_base, cfg), {"time_limit": 60})
+                entrees_s, _ = _charger_entrees_defaut(nom)
+                out = run(appliquer_scenario(entrees_s, cfg), {"time_limit": 60})
                 km_map = {k["nom"]: k["valeur"] for k in out.get("kpi", [])}
                 lignes.append(
                     {
@@ -314,8 +402,22 @@ def main() -> None:
         return pd.DataFrame(lignes)
 
     sortie_actuelle = st.session_state.get("m7_resultat")
-    statut_ui = code_depuis_solveur(sortie_actuelle["status"]) if sortie_actuelle else ("pret" if toutes_ok else "donnees_manquantes")
-    lib_ui = sortie_actuelle["status"] if sortie_actuelle else ("Prêt à optimiser" if toutes_ok else "Données manquantes")
+    if sortie_actuelle:
+        statut_ui = code_depuis_solveur(sortie_actuelle["status"])
+        lib_ui = sortie_actuelle["status"]
+    elif not toutes_ok:
+        statut_ui, lib_ui = "donnees_manquantes", "Données manquantes"
+    elif a_secours:
+        statut_ui, lib_ui = "donnees_fictives", "Prêt · fichier de secours"
+    else:
+        statut_ui, lib_ui = "pret", "Prêt à optimiser"
+
+    if not toutes_ok:
+        msg_etat = "Certains fichiers d'entrée sont manquants."
+    elif a_secours:
+        msg_etat = "Sortie M6 absente : le fichier de secours allocation_secours.csv est utilisé."
+    else:
+        msg_etat = "Toutes les entrées M7 sont disponibles."
 
     rendre_page_module(
         7,
@@ -325,7 +427,7 @@ def main() -> None:
         integre=True,
         statut_code=statut_ui,
         libelle_statut=lib_ui,
-        message_etat="Toutes les entrées M7 sont disponibles." if toutes_ok else "Certains fichiers d'entrée sont manquants.",
+        message_etat=msg_etat,
         dependances=deps,
         libelles_dep={
             "allocation": "Allocation (M6)",

@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
-from modules.module_7 import ENTREES, preparer, resoudre, run
+from modules.module_7 import charger_entrees, preparer, resoudre, run
 
 
 def mini_donnees(demande_c=500):
@@ -52,7 +52,7 @@ def test_cas_infaisable():
 
 
 def charger_reel():
-    return {n: pd.read_csv(s["fichier"])[s["colonnes"]] for n, s in ENTREES.items()}
+    return charger_entrees("base7")
 
 
 def test_contrat_et_contraintes_sur_donnees_par_defaut():

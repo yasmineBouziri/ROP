@@ -4,13 +4,16 @@ Entrées : allocation (M6), distances (maître), vehicules/fenetres/parametres (
 Sorties : tournees.csv et couts_transport.csv (contrat du Cadrage).
 Ce fichier ne contient ni interface ni écriture de fichiers.
 """
+from pathlib import Path
+
 import gurobipy as gp
 import pandas as pd
 from gurobipy import GRB
 from config.settings import MASTER_FILES, get_module_data_dir, get_module_output_dir
 
 ENTREES = {
-    "allocation": {"fichier": get_module_output_dir("base", 6) / "allocation.csv",
+    "allocation": {"fichier": get_module_output_dir("base7", 6) / "allocation.csv",
+                   "secours": get_module_data_dir(7) / "allocation_secours.csv",
                    "colonnes": ["site_id", "village_id", "periode", "quantite_kg"]},
     "distances":  {"fichier": MASTER_FILES["distances"],
                    "colonnes": ["origine", "destination", "km", "minutes"]},
@@ -24,6 +27,38 @@ ENTREES = {
     "parametres": {"fichier": get_module_data_dir(7) / "parametres.csv",
                    "colonnes": ["parametre", "valeur"]},
 }
+
+
+def resoudre_chemin_entree(nom: str, spec: dict, scenario: str = "base7") -> tuple[Path, str]:
+    """Retourne (chemin, etat) avec gestion du fichier de secours pour allocation."""
+    if nom == "allocation":
+        candidats = [get_module_output_dir(scenario, 6) / "allocation.csv"]
+        if scenario != "base":
+            candidats.append(get_module_output_dir("base", 6) / "allocation.csv")
+        for cand in candidats:
+            if cand.exists():
+                return cand, "ok"
+        secours = spec.get("secours")
+        if secours is not None and Path(secours).exists():
+            return Path(secours), "secours"
+        return candidats[0], "manquant"
+
+    principal = Path(spec["fichier"])
+    if principal.exists():
+        return principal, "ok"
+    secours = spec.get("secours")
+    if secours is not None and Path(secours).exists():
+        return Path(secours), "secours"
+    return principal, "manquant"
+
+
+def charger_entrees(scenario: str = "base7") -> dict[str, pd.DataFrame]:
+    """Charge les entrées déclarées dans ENTREES avec repli sur les fichiers de secours."""
+    entrees = {}
+    for nom, spec in ENTREES.items():
+        chemin, _ = resoudre_chemin_entree(nom, spec, scenario=scenario)
+        entrees[nom] = pd.read_csv(chemin)[spec["colonnes"]].copy()
+    return entrees
 
 
 def preparer(entrees, periode, site="S01"):
@@ -53,12 +88,20 @@ def preparer(entrees, periode, site="S01"):
 
 def appliquer_scenario(entrees, scenario):
     """Retourne une copie des entrées modifiée par les coefficients du scénario.
-    M7 lit : cout_transport, demande, vehicules_indisponibles (le reste est ignoré)."""
+    Accepte le format à plat (M7) et le format commun (`coefficients` + `modules.module_7`)."""
     e = {nom: df.copy() for nom, df in entrees.items()}
-    e["allocation"]["quantite_kg"] *= scenario.get("demande", 1.0)
-    e["vehicules"]["cout_km"] *= scenario.get("cout_transport", 1.0)
-    panne = scenario.get("vehicules_indisponibles", [])
-    e["vehicules"] = e["vehicules"][~e["vehicules"]["vehicule_id"].isin(panne)]
+    sc = scenario if isinstance(scenario, dict) else {}
+    coefs = sc.get("coefficients", {}) if isinstance(sc.get("coefficients"), dict) else {}
+    mod7 = sc.get("modules", {}).get("module_7", {}) if isinstance(sc.get("modules"), dict) else {}
+    demande = mod7.get("demande", sc.get("demande", coefs.get("demande", 1.0)))
+    cout_transport = mod7.get("cout_transport", sc.get("cout_transport", coefs.get("cout_transport", 1.0)))
+    panne = mod7.get(
+        "vehicules_indisponibles",
+        sc.get("vehicules_indisponibles", coefs.get("vehicules_indisponibles", [])),
+    )
+    e["allocation"]["quantite_kg"] *= float(demande)
+    e["vehicules"]["cout_km"] *= float(cout_transport)
+    e["vehicules"] = e["vehicules"][~e["vehicules"]["vehicule_id"].isin(panne or [])]
     return e
 
 

@@ -1,18 +1,17 @@
-import pandas as pd
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from config.settings import get_module_output_dir
-from modules.module_7 import ENTREES, run
+from modules.module_7 import charger_entrees, run
 
 
-def charger(spec):
-    """Lit les CSV déclarés dans ENTREES et garde seulement les colonnes utiles."""
-    return {nom: pd.read_csv(s["fichier"])[s["colonnes"]] for nom, s in spec.items()}
-
-
-entrees = charger(ENTREES)
+entrees = charger_entrees("base7")
 sortie = run(entrees, {"time_limit": 60, "mip_gap": 0.01})
 
 # Sauvegarde des fichiers du contrat (le module lui-même n'écrit rien)
-dossier = get_module_output_dir("base", 7)
+dossier = get_module_output_dir("base7", 7)
 dossier.mkdir(parents=True, exist_ok=True)
 for nom, df in sortie["resultats"].items():
     df.to_csv(dossier / f"{nom}.csv", index=False)

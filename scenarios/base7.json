@@ -1,0 +1,10 @@
+{
+  "nom": "base7",
+  "portee": "module_7",
+  "description": "Scénario de référence (M7) : données par défaut, aucun coefficient modifié.",
+  "cout_transport": 1.0,
+  "demande": 1.0,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": []
+}

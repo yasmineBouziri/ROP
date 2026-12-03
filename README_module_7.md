@@ -9,7 +9,7 @@ de variables continues pour le temps et l'ordre de visite). Solveur : Gurobi (`g
 
 | Entrée | Fichier | Colonnes utilisées | Producteur |
 |---|---|---|---|
-| allocation | `outputs/base/module_6/allocation.csv` | site_id, village_id, periode, quantite_kg | M6 |
+| allocation | `outputs/<scenario>/module_6/allocation.csv` (secours : `data/module_7/allocation_secours.csv`) | site_id, village_id, periode, quantite_kg | M6 |
 | distances | `data/master/distances.csv` | origine, destination, km, minutes | fichier maître |
 | villages | `data/master/villages.csv` | village_id, nom, lat, lon | fichier maître |
 | vehicules | `data/module_7/vehicules.csv` | vehicule_id, site_id, capacite_kg, cout_km, cout_fixe_dt | M7 |
@@ -31,8 +31,8 @@ Paramètres : `time_limit` (60 s), `mip_gap` (0.01), `periodes`, `site`, `avec_t
 
 ```
 pip install -r requirements.txt            # gurobipy, pandas, numpy
-python lancer_m7.py                        # scénario de base, 12 périodes, écrit les CSV
-python scenarios_m7.py                     # 4 scénarios + tableau comparatif
+python scripts/lancer_m7.py                        # scénario de base7, 12 périodes, écrit les CSV
+python scripts/scenarios_m7.py                     # 4 scénarios + tableau comparatif
 python tests/test_module_7.py              # tests (cas à la main, infaisable, contrat)
 ```
 Toujours depuis la racine du dépôt.

@@ -1,0 +1,10 @@
+{
+  "nom": "baisse_demande7",
+  "portee": "module_7",
+  "description": "Baisse de la demande de 30 % sur les tournées M7.",
+  "cout_transport": 1.0,
+  "demande": 0.7,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": []
+}
