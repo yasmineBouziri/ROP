@@ -1,0 +1,8 @@
+{
+  "nom": "baisse_demande",
+  "cout_transport": 1.0,
+  "demande": 0.7,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": []
+}

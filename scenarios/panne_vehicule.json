@@ -1,0 +1,11 @@
+{
+  "nom": "panne_vehicule",
+  "cout_transport": 1.0,
+  "demande": 1.0,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": [],
+  "vehicules_indisponibles": [
+    "VEH03"
+  ]
+}
