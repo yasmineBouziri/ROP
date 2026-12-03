@@ -1,0 +1,13 @@
+tournee_id,role,nombre_souhaite,nombre_minimal,nombre_affecte,nombre_non_couvert,taux_couverture,etat_tournee,competence_requise
+T01_VEH03,chauffeur,1,1,1,0,100.0,couverte,permis_poids_lourd
+T01_VEH03,logisticien,1,1,1,0,100.0,couverte,gestion_stock
+T01_VEH03,benevole,1,0,1,0,100.0,couverte,aide_livraison
+T01_VEH04,chauffeur,1,1,1,0,100.0,couverte,permis_poids_lourd
+T01_VEH04,logisticien,1,1,1,0,100.0,couverte,gestion_stock
+T01_VEH04,benevole,1,0,1,0,100.0,couverte,aide_livraison
+T01_VEH05,chauffeur,1,1,1,0,100.0,couverte,permis_poids_lourd
+T01_VEH05,logisticien,1,1,1,0,100.0,couverte,gestion_stock
+T01_VEH05,benevole,1,0,1,0,100.0,couverte,aide_livraison
+T01_VEH06,chauffeur,1,1,1,0,100.0,couverte,permis_poids_lourd
+T01_VEH06,logisticien,1,1,1,0,100.0,couverte,gestion_stock
+T01_VEH06,benevole,1,0,1,0,100.0,couverte,aide_livraison

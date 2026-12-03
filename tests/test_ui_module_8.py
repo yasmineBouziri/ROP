@@ -158,8 +158,7 @@ def test_ui_04_05_06_resolution_kpis_separes_scatter_et_graphiques(tmp_path, mon
     assert res["status"] == "OPTIMAL"
     assert len(at.success) >= 1
     assert len(at.dataframe) >= 4
-
-    dossier_out = tmp_path / "outputs" / "base8" / "module_8"
+    dossier_out = tmp_path / "outputs" / "base" / "module_8"
     assert (dossier_out / "planning.csv").exists()
     assert (dossier_out / "investissements.csv").exists()
 

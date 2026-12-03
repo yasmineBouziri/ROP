@@ -448,7 +448,8 @@ def enregistrer_scenario_m8(
 
 def sauvegarder_sorties_m8(scenario: str, resultats: dict[str, pd.DataFrame]) -> Path:
     """Persiste les DataFrames de résultats dans `outputs/<scenario>/module_8/`."""
-    dossier = OUTPUTS_DIR / (_slug_scenario(scenario) or SCENARIO_DEFAUT_M8) / "module_8"
+    nom_dossier = _slug_scenario(scenario) or SCENARIO_DEFAUT_M8
+    dossier = OUTPUTS_DIR / ("base" if nom_dossier == "base8" else nom_dossier) / "module_8"
     dossier.mkdir(parents=True, exist_ok=True)
     for nom, df in resultats.items():
         if isinstance(df, pd.DataFrame):

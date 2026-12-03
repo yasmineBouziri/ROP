@@ -1,0 +1,5 @@
+tournee_id,site_id,vehicule_id,debut_h,fin_h,duree_h,creneau,priorite_tournee,etat_tournee,nb_souhaite_total,nb_minimal_total,nb_affecte_total,taux_couverture
+T01_VEH06,S01,VEH06,8.0,8.5,0.5,08:00-08:30,1.0,couverte,3,2,3,100.0
+T01_VEH04,S01,VEH04,9.0,9.5,0.5,09:00-09:30,1.0,couverte,3,2,3,100.0
+T01_VEH03,S01,VEH03,10.0,10.5,0.5,10:00-10:30,1.0,couverte,3,2,3,100.0
+T01_VEH05,S01,VEH05,10.0,10.5,0.5,10:00-10:30,1.0,couverte,3,2,3,100.0

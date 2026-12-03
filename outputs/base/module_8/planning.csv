@@ -1,0 +1,13 @@
+personne_id,tournee_id,role,creneau,heures
+PER10,T01_VEH03,benevole,10:00-10:30,0.5
+PER02,T01_VEH03,chauffeur,10:00-10:30,0.5
+PER07,T01_VEH03,logisticien,10:00-10:30,0.5
+PER09,T01_VEH04,benevole,09:00-09:30,0.5
+PER01,T01_VEH04,chauffeur,09:00-09:30,0.5
+PER05,T01_VEH04,logisticien,09:00-09:30,0.5
+PER08,T01_VEH05,benevole,10:00-10:30,0.5
+PER03,T01_VEH05,chauffeur,10:00-10:30,0.5
+PER06,T01_VEH05,logisticien,10:00-10:30,0.5
+PER08,T01_VEH06,benevole,08:00-08:30,0.5
+PER03,T01_VEH06,chauffeur,08:00-08:30,0.5
+PER07,T01_VEH06,logisticien,08:00-08:30,0.5
