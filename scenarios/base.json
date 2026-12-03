@@ -1,0 +1,11 @@
+{
+  "nom": "base",
+  "module": 8,
+  "portee": "commun",
+  "description": "Configuration standard (60 000 DT · tampon 60 min)",
+  "params": {
+    "convention_horaire": "trajet",
+    "budget_max": 60000.0,
+    "tampon_transition_min": 60.0
+  }
+}

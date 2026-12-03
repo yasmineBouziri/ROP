@@ -1,0 +1,11 @@
+{
+  "nom": "tampon_30min",
+  "module": 8,
+  "portee": "module_8",
+  "description": "Tampon de transition réduit (30 min)",
+  "params": {
+    "convention_horaire": "trajet",
+    "budget_max": 60000.0,
+    "tampon_transition_min": 30.0
+  }
+}
