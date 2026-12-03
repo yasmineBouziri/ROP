@@ -36,6 +36,7 @@ from ui.components.zone_export import zone_export
 from ui.theme import C
 
 NUM = 4
+MODULE = "module_4"
 CLE_RES = "m4_resultat"
 SANS_BARRE = {"displayModeBar": False}
 LIBELLES_DEP = {
@@ -49,26 +50,46 @@ PRODUCTEURS_DEP = {"demande": "M2 — Besoins", "affectation": "M1 — Réseau",
 
 
 # =============================================================================== scénarios
+# Format commun (scenarios/*.json) : {"nom", "description", "portee": "commun" | "module_X",
+#   "coefficients": {"demande", "cout_transport", "prix_denrees", "budget", "sites_fermes"},
+#   "modules": {"module_X": {...}}}
+COEFFICIENTS_NEUTRES = {"demande": 1.0, "cout_transport": 1.0, "prix_denrees": 1.0, "budget": 1.0, "sites_fermes": []}
+
+
 def lister_scenarios() -> list[str]:
-    """base + les scénarios JSON qui concernent M4 (clé module_4 ou coefficients communs)."""
+    """« base » puis les scénarios qui concernent ce module : portée commune ou propre au module,
+    avec des coefficients communs ou une section modules.module_X."""
     noms = ["base"]
     for f in sorted(SCENARIOS_DIR.glob("*.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
-        if "module_4" in d or "prix_denrees" in d or "budget" in d:
+        if f.stem == "base" or d.get("portee", "commun") not in ("commun", MODULE):
+            continue
+        if "coefficients" in d or MODULE in d.get("modules", {}):
             noms.append(f.stem)
     return noms
 
 
 def charger_scenario(nom: str) -> dict:
     chemin = SCENARIOS_DIR / f"{nom}.json"
-    if nom == "base" or not chemin.exists():
-        return {"nom": "base", "description": "Scénario de référence : données par défaut."}
-    return json.loads(chemin.read_text(encoding="utf-8"))
+    if not chemin.exists():
+        return {"nom": "base", "description": "Scénario de référence : données par défaut.",
+                "coefficients": dict(COEFFICIENTS_NEUTRES), "modules": {}}
+    sc = json.loads(chemin.read_text(encoding="utf-8"))
+    sc.setdefault("coefficients", {})
+    sc.setdefault("modules", {})
+    return sc
 
 
-def params_scenario(sc: dict) -> dict:
-    """Traduit un scénario JSON en paramètres de run()."""
-    return {"prix_denrees": sc.get("prix_denrees", 1.0), "budget": sc.get("budget", 1.0), **sc.get("module_4", {})}
+def enregistrer_scenario(libelle: str, description: str, coefficients: dict, propres: dict) -> str:
+    """Écrit scenarios/<nom>.json au format commun ; refuse d'écraser un scénario existant."""
+    nom = nom_fichier(libelle)
+    fichier = SCENARIOS_DIR / f"{nom}.json"
+    if not nom or fichier.exists():
+        raise FileExistsError(f"Le scénario « {nom} » existe déjà." if nom else "Nom de scénario vide.")
+    contenu = {"nom": nom, "description": description or libelle, "portee": MODULE,
+               "coefficients": {**COEFFICIENTS_NEUTRES, **coefficients}, "modules": {MODULE: propres}}
+    fichier.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return nom
 
 
 def nom_fichier(texte: str) -> str:
@@ -122,6 +143,7 @@ def main() -> None:
     entrees, deps, erreur = charger_dependances(nom_sc_actif, lire_imports())
     pret = entrees is not None
     fictif = any(d["etat"] == "secours" for d in deps)
+    demande_fictive = pret and m4.demande_fictive(entrees)
     noms_f = entrees["fournisseurs"].set_index("fournisseur_id")["nom"].to_dict() if pret else {}
 
     def lire_params() -> dict:
@@ -131,7 +153,7 @@ def main() -> None:
         return {
             "prix_denrees": 1 + s.get(k + "prix", 0) / 100,
             "budget": 1 + s.get(k + "budget", 0) / 100,
-            "coef_demande": 1 + s.get(k + "demande", 0) / 100,
+            "coef_demande": 1 + s.get(k + "demande", 0) / 100 if demande_fictive else 1.0,
             "coef_dons": 1 + s.get(k + "dons", 0) / 100,
             "fournisseurs_exclus": list(s.get(k + "exclus", [])),
             "time_limit": int(s.get(k + "tl", 60)),
@@ -145,7 +167,7 @@ def main() -> None:
             format_func=lambda s: "Scénario de référence" if s == "base" else s)
         sc = charger_scenario(nom_sc)
         c_desc.caption(sc.get("description", ""))
-        p = params_scenario(sc)
+        p = m4.params_scenario(sc, demande_fictive)
         k = f"m4_{nom_sc}_"   # clés liées au scénario : changer de scénario recharge ses valeurs
         pct = lambda v: int(round(100 * (v - 1)))  # noqa: E731
 
@@ -155,7 +177,8 @@ def main() -> None:
         a.slider("Budget mensuel (%)", -50, 50, pct(p["budget"] * p.get("coef_budget", 1.0)), 5, key=k + "budget",
                  help="Variation du budget d'achat de chaque mois (contrainte C4).")
         b.slider("Demande (%)", -30, 50, pct(p.get("coef_demande", 1.0)), 5, key=k + "demande",
-                 help="À utiliser seulement si M4 tourne seul : la demande de M2 inclut déjà le scénario.")
+                 disabled=not demande_fictive,
+                 help="Sert seulement tant que la demande est fictive : la demande de M2 inclut déjà le scénario.")
         b.slider("Dons en nature (%)", -100, 200, pct(p.get("coef_dons", 1.0)), 10, key=k + "dons")
         c.multiselect(
             "Fournisseurs indisponibles", list(noms_f),
@@ -173,19 +196,16 @@ def main() -> None:
             desc = st.text_area("Description", height=70, key="m4_sc_desc")
             if st.button("Enregistrer", type="primary", disabled=not libelle, key="m4_sc_ok"):
                 p = lire_params()
-                fichier = SCENARIOS_DIR / f"m4_{nom_fichier(libelle)}.json"
-                if fichier.exists():
-                    st.error(f"Le scénario {fichier.stem} existe déjà.")
-                else:
-                    propres = {cle: round(p[cle], 4) for cle in ("coef_demande", "coef_dons") if p[cle] != 1.0}
-                    if p["fournisseurs_exclus"]:
-                        propres["fournisseurs_exclus"] = p["fournisseurs_exclus"]
-                    contenu = {"nom": fichier.stem, "description": desc or libelle, "module_4": propres}
-                    for cle in ("prix_denrees", "budget"):
-                        if p[cle] != 1.0:
-                            contenu[cle] = round(p[cle], 4)
-                    fichier.write_text(json.dumps(contenu, ensure_ascii=False, indent=1), encoding="utf-8")
-                    st.success(f"Scénario « {fichier.stem} » enregistré dans scenarios/.")
+                coefficients = {"prix_denrees": round(p["prix_denrees"], 4), "budget": round(p["budget"], 4),
+                                "demande": round(p["coef_demande"], 4)}
+                propres = {"coef_dons": round(p["coef_dons"], 4)} if p["coef_dons"] != 1.0 else {}
+                if p["fournisseurs_exclus"]:
+                    propres["fournisseurs_exclus"] = p["fournisseurs_exclus"]
+                try:
+                    nom = enregistrer_scenario(f"m4 {libelle}", desc, coefficients, propres)
+                    st.success(f"Scénario « {nom} » enregistré dans scenarios/.")
+                except FileExistsError as err:
+                    st.error(str(err))
 
     def on_resoudre() -> None:
         nom_sc = st.session_state.get("m4_scen", "base")
@@ -309,7 +329,7 @@ def main() -> None:
                     ent = m4.charger_entrees(PROJECT_ROOT, nom)
                 except (FileNotFoundError, ValueError):
                     ent = entrees
-                out = m4.run(ent, params_scenario(charger_scenario(nom)))
+                out = m4.run(ent, m4.params_scenario(charger_scenario(nom), m4.demande_fictive(ent)))
                 kv = {x["nom"]: x["valeur"] for x in out["kpi"]}
                 lignes.append({
                     "scenario": nom, "statut": out["status"],

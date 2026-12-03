@@ -1,2 +1,13 @@
-{"nom": "m4_baisse_demande", "description": "Baisse de la demande de 10 % (moins d'enfants accueillis)",
- "module_4": {"coef_demande": 0.9}}
+{
+  "nom": "m4_baisse_demande",
+  "description": "Baisse de la demande de 10 % (moins d'enfants accueillis)",
+  "portee": "module_4",
+  "coefficients": {
+    "demande": 0.9,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {}
+}

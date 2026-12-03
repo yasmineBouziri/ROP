@@ -1,2 +1,20 @@
-{"nom": "m3_secheresse_fruits_legumes", "description": "Sécheresse : légumes, fruits et pommes de terre +40 %",
- "module_3": {"coef_prix_produits": {"P13": 1.4, "P14": 1.4, "P04": 1.4}}}
+{
+  "nom": "m3_secheresse_fruits_legumes",
+  "description": "Sécheresse : légumes et fruits +40 %",
+  "portee": "module_3",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_3": {
+      "coef_prix_produits": {
+        "P07": 1.4,
+        "P08": 1.4
+      }
+    }
+  }
+}

@@ -44,7 +44,8 @@ module_4.sauvegarder_sorties(res, ".", "base")
 |---|---|---|
 | `prix_denrees`, `budget` | 1.0 | coefficients communs des scénarios JSON (prix alimentaires, budget) |
 | `coef_prix`, `coef_budget`, `coef_dons` | 1.0 | coefficients propres au module (curseurs IHM) |
-| `coef_demande` | 1.0 | seulement si M4 tourne seul : la demande de M2 inclut déjà le scénario |
+| `coef_demande` | 1.0 | seulement si la demande est fictive : la demande de M2 inclut déjà le scénario |
+| `familles_non_alimentaires` | ["non_alim"] | familles de `produits.csv` non touchées par `prix_denrees` |
 | `fournisseurs_exclus` | [] | fournisseurs indisponibles |
 | `time_limit`, `mip_gap` | 60, 1e-5 | réglages du solveur |
 
@@ -60,6 +61,10 @@ suivi du budget, solution de base) sont retournés par `run()` et affichés dans
 
 ## Résultat du scénario de base
 
-662 001 DT sur l'année contre 694 132 DT pour la base (−4,6 %, soit 32 131 DT), 66 180 DT de remises, budget utilisé
-à 91,6 %. 792 variables dont 276 binaires, 792 contraintes, optimum prouvé en 0,2 s.
-Cas infaisable de test : scénario commun `hausse_prix_denrees` (+10 %) — le budget de janvier ne suffit plus.
+539 275 DT sur l'année contre 562 042 DT pour la base (−4,1 %, soit 22 767 DT), 57 105 DT de remises, budget utilisé
+à 93,0 %. 840 variables dont 324 binaires, 924 contraintes, optimum prouvé en 0,2 s.
+Cas infaisable de test : scénario commun `hausse_prix_denrees` (+10 %) — le budget ne suffit plus.
+
+**Scénarios** : format commun `{"coefficients": {...}, "modules": {"module_4": {...}}, "portee": ...}`. M4 lit les
+coefficients communs `prix_denrees`, `budget` et `demande` (ce dernier seulement si la demande est fictive, car M2
+l'applique déjà) et sa section `modules.module_4` (voir `params_scenario()` dans `module_4.py`).

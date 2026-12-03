@@ -1,15 +1,11 @@
 produit_id,nom,groupe,prix_kg,kcal_100g,prot_100g,lip_100g,gluc_100g,fibres_100g,ca_100g,fe_100g,vitc_100g
-P01,Semoule de blé dur,cereales_feculents,1.1,360,12.0,1.5,72.0,4.0,20,1.5,0
-P02,Pâtes alimentaires,cereales_feculents,1.6,355,12.5,1.5,71.0,3.0,20,1.3,0
-P03,Pain,cereales_feculents,0.86,270,8.5,1.3,55.0,3.5,20,1.0,0
-P04,Pommes de terre,cereales_feculents,1.8,80,2.0,0.1,17.0,1.8,8,0.4,12
-P05,Lentilles,legumineuses,5.5,330,24.0,1.5,48.0,11.0,45,6.5,2
-P06,Pois chiches,legumineuses,6.2,350,19.0,6.0,47.0,12.0,100,4.5,2
-P07,Lait demi-écrémé,laitiers,1.35,46,3.3,1.6,4.8,0.0,120,0.04,1
-P08,Yaourt nature,laitiers,3.9,60,4.3,1.8,5.5,0.0,150,0.1,1
-P09,Oeufs,proteines_animales,6.8,140,12.5,9.5,0.5,0.0,55,1.8,0
-P10,Poulet,proteines_animales,9.0,150,20.0,7.5,0.0,0.0,12,0.9,0
-P11,Sardines,proteines_animales,6.0,150,20.0,7.5,0.0,0.0,85,1.6,0
-P12,Huile d'olive,matieres_grasses,15.0,900,0.0,100.0,0.0,0.0,1,0.4,0
-P13,Légumes frais,legumes,2.2,25,1.0,0.2,4.0,1.8,25,0.4,15
-P14,Fruits frais,fruits,3.2,50,0.7,0.2,11.0,2.0,25,0.2,30
+P01,Riz,cereales_feculents,2.4,350,7.0,0.6,78.0,1.3,10,0.8,0
+P02,Pates,cereales_feculents,1.6,355,12.5,1.5,71.0,3.0,20,1.3,0
+P03,Semoule,cereales_feculents,1.1,360,12.0,1.5,72.0,4.0,20,1.5,0
+P04,Huile,matieres_grasses,6.0,900,0.0,100.0,0.0,0.0,1,0.1,0
+P05,Lait,laitiers,1.35,46,3.3,1.6,4.8,0.0,120,0.04,1
+P06,Sucre,sucres,1.4,400,0.0,0.0,100.0,0.0,1,0.1,0
+P07,Legumes,legumes,2.0,30,1.5,0.2,5.0,2.5,40,1.0,20
+P08,Fruits,fruits,3.0,50,0.7,0.2,11.0,2.0,25,0.3,30
+P09,Viande et volaille,proteines_animales,14.0,170,20.0,10.0,0.0,0.0,12,2.0,0
+P10,Oeufs,proteines_animales,7.0,140,12.5,9.5,0.5,0.0,55,1.8,0

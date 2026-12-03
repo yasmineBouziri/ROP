@@ -77,9 +77,9 @@ PARAMS_DEFAUT = {
     "mip_gap": 0.0,                # sans effet (modèle continu), accepté pour l'uniformité
     "prix_denrees": 1.0,           # coefficient global de scénario (JSON commun)
     "coef_prix_denrees": 1.0,      # coefficient propre au module (curseur IHM)
-    "coef_prix_produits": {},      # ex. {"P13": 1.4, "P14": 1.4} : hausse ciblée (sécheresse)
+    "coef_prix_produits": {},      # ex. {"P07": 1.4, "P08": 1.4} : hausse ciblée (sécheresse)
     "coef_normes": {},             # ex. {"prot": 1.10} : minimum de protéines +10 %
-    "denrees_exclues": [],         # ex. ["P11"] : rupture / indisponibilité
+    "denrees_exclues": [],         # ex. ["P02"] : rupture / indisponibilité
     "periodes": None,              # liste de périodes, None = toutes celles de saisonnalite.csv
     "jours_par_an": 365,
     "verbose": False,
@@ -110,6 +110,16 @@ def charger_entrees(racine: str | Path | None = None, scenario: str = "base",
             raise ValueError(f"[M3] entrée '{nom}' : colonnes manquantes {manquantes}")
         entrees[nom] = df[spec["colonnes"]].copy()
     return entrees
+
+
+# =========================================================================== scénarios
+def params_scenario(scenario: dict) -> dict:
+    """Paramètres de run() tirés d'un scénario JSON au format commun
+    {"coefficients": {...}, "modules": {"module_3": {...}}}. M3 lit le coefficient commun prix_denrees."""
+    coefficients = scenario.get("coefficients", {})
+    params = {"prix_denrees": coefficients.get("prix_denrees", 1.0)}
+    params.update(scenario.get("modules", {}).get(NOM_MODULE, {}))
+    return params
 
 
 # =========================================================================== outils

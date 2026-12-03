@@ -1,2 +1,21 @@
-{"nom": "m3_normes_renforcees", "description": "Normes renforcées : protéines +15 %, fer +20 %, calcium +10 % (croissance)",
- "module_3": {"coef_normes": {"prot": 1.15, "fe": 1.2, "ca": 1.1}}}
+{
+  "nom": "m3_normes_renforcees",
+  "description": "Normes renforcées : protéines +10 %, fer +5 %, calcium +10 % (croissance)",
+  "portee": "module_3",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_3": {
+      "coef_normes": {
+        "prot": 1.1,
+        "fe": 1.05,
+        "ca": 1.1
+      }
+    }
+  }
+}

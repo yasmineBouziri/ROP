@@ -71,15 +71,15 @@ def test_donnees_par_defaut_contrat_et_normes():
 
 def test_fichier_importe_remplace_le_defaut():
     den = pd.read_csv(RACINE / "data/module_3/denrees.csv")
-    den.loc[den.produit_id == "P07", "prix_kg"] *= 3          # lait 3 fois plus cher
+    den.loc[den.produit_id == "P01", "prix_kg"] *= 3          # riz 3 fois plus cher
     e = m3.charger_entrees(RACINE, remplacements={"denrees": den})
     r = m3.run(e, {})
     base = m3.run(m3.charger_entrees(RACINE), {})
-    lait = lambda res: res["resultats"]["menus"].query("produit_id == 'P07'")["kg_par_enfant_jour"].sum()
-    assert lait(r) < lait(base)                                  # le modèle remplace une partie du lait
+    riz = lambda res: res["resultats"]["menus"].query("produit_id == 'P01'")["kg_par_enfant_jour"].sum()
+    assert riz(r) < riz(base)                                    # le modèle remplace le riz devenu trop cher
 
 
 def test_exclusion_denree():
-    r = m3.run(m3.charger_entrees(RACINE), {"denrees_exclues": ["P11"]})
+    r = m3.run(m3.charger_entrees(RACINE), {"denrees_exclues": ["P02"]})
     assert r["status"] == "OPTIMAL"
-    assert "P11" not in set(r["resultats"]["menus"]["produit_id"])
+    assert "P02" not in set(r["resultats"]["menus"]["produit_id"])

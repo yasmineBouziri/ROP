@@ -1,16 +1,13 @@
 produit_id,nom,famille,unite,besoin_froid
-P01,Semoule de blé dur,cereales,kg,0
-P02,Pâtes alimentaires,cereales,kg,0
-P03,Pain,cereales,kg,0
-P04,Pommes de terre,legumes,kg,0
-P05,Lentilles,legumineuses,kg,0
-P06,Pois chiches,legumineuses,kg,0
-P07,Lait demi-écrémé,laitiers,kg,1
-P08,Yaourt nature,laitiers,kg,1
-P09,Oeufs,proteines_animales,kg,0
-P10,Poulet,proteines_animales,kg,1
-P11,Sardines,proteines_animales,kg,1
-P12,Huile d'olive,matieres_grasses,kg,0
-P13,Légumes frais,legumes,kg,0
-P14,Fruits frais,fruits,kg,0
-P15,Kit hygiène,hygiene,kg,0
+P01,Riz,sec,kg,0
+P02,Pates,sec,kg,0
+P03,Semoule,sec,kg,0
+P04,Huile,sec,kg,0
+P05,Lait,frais,kg,1
+P06,Sucre,sec,kg,0
+P07,Legumes,frais,kg,0
+P08,Fruits,frais,kg,0
+P09,Viande et volaille,frais,kg,1
+P10,Oeufs,frais,kg,1
+P11,Hygiene,non_alim,kg,0
+P12,Fournitures scolaires,non_alim,kg,0

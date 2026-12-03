@@ -3,9 +3,10 @@ F01,Grossiste alimentaire (Tunis),grossiste
 F02,Marché de gros (Bir El Kassâa),marche_gros
 F03,Centrale laitière,industriel
 F04,Producteur avicole,producteur
-F05,Boulangerie conventionnée,boulangerie
+F05,Semoulerie industrielle,industriel
 F06,Supermarché de proximité,detaillant
 F07,Fournisseur hygiène,specialiste
 F08,Épicerie de gros locale,grossiste_local
 F09,Producteurs locaux (circuit court),producteur
 F10,Coopérative laitière régionale,cooperative
+F11,Papeterie en gros,specialiste

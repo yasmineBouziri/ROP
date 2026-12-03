@@ -42,7 +42,7 @@ module_3.sauvegarder_sorties(res, ".", "base")
 |---|---|---|
 | `prix_denrees` | 1.0 | coefficient commun des scénarios JSON |
 | `coef_prix_denrees` | 1.0 | coefficient propre au module |
-| `coef_prix_produits` | {} | ex. `{"P13": 1.4}` : hausse ciblée |
+| `coef_prix_produits` | {} | ex. `{"P07": 1.4}` : hausse ciblée |
 | `coef_normes` | {} | ex. `{"prot": 1.15}` : minimum relevé de 15 % |
 | `denrees_exclues` | [] | denrées indisponibles |
 | `periodes` | None | sous-ensemble de mois |
@@ -60,10 +60,16 @@ retournés par `run()` et affichés dans l'IHM ; ils ne sont pas écrits en fich
 `menus.csv` est le menu **moyen sur l'année** : comme toutes les contraintes sont linéaires et identiques chaque
 mois, la moyenne de menus réalisables reste réalisable.
 
-**Tranches d'âge** : `4-6`, `7-12`, `13-18`. M2 doit utiliser exactement ces libellés dans `effectifs.csv`.
+**Tranches d'âge** : `0-3`, `4-6`, `7-12`, `13-17`, les mêmes que dans `effectifs.csv` de M2, qui lit `menus.csv`.
+
+**Produits** : M3 utilise les produits alimentaires du fichier maître `data/master/produits.csv` (familles `sec` et
+`frais`, P01 à P10). Il ne l'écrit pas (fichier maître en lecture seule).
+
+**Scénarios** : format commun `{"coefficients": {...}, "modules": {"module_3": {...}}, "portee": ...}`. M3 lit le
+coefficient commun `prix_denrees` et sa section `modules.module_3` (voir `params_scenario()` dans `module_3.py`).
 
 ## Résultat du scénario de base
 
-2,66 DT par enfant et par jour (contre 4,69 DT pour le menu actuel, soit −43,4 %), 21 normes sur 21 respectées
-(le menu actuel en viole 9), 9 denrées, 504 variables, 432 contraintes, résolu en 0,1 s.
+2,36 DT par enfant et par jour (contre 3,66 DT pour le menu actuel, soit −35,5 %), 28 normes sur 28 respectées
+(le menu actuel en viole 12), 8 denrées, 480 variables, 576 contraintes, résolu en 0,1 s.
 Cas infaisable de test : scénario `m3_normes_impossibles_infaisable` (minimum de calcium doublé).

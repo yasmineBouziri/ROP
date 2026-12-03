@@ -1,0 +1,19 @@
+{
+  "nom": "m3_rupture_pates",
+  "description": "Rupture d'approvisionnement : pâtes indisponibles toute l'année",
+  "portee": "module_3",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_3": {
+      "denrees_exclues": [
+        "P02"
+      ]
+    }
+  }
+}

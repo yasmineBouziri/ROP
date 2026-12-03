@@ -1,2 +1,13 @@
-{"nom": "hausse_prix_denrees", "description": "Inflation alimentaire : prix des denrées +10 % (coefficient commun)",
- "prix_denrees": 1.10}
+{
+  "nom": "hausse_prix_denrees",
+  "description": "Inflation alimentaire : prix des denrées +10 % (coefficient commun)",
+  "portee": "commun",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.1,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {}
+}

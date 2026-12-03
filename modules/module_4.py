@@ -94,7 +94,7 @@ PARAMS_DEFAUT = {
     "coef_demande": 1.0,            # la hausse de demande du scénario est déjà appliquée par M2 : 1.0 par défaut
     "coef_dons": 1.0,
     "fournisseurs_exclus": [],      # ex. ["F01"] : fournisseur indisponible
-    "familles_non_alimentaires": ["hygiene", "scolaire", "sante"],
+    "familles_non_alimentaires": ["non_alim"],   # famille de produits.csv (fichier maître)
     "verbose": False,
 }
 
@@ -126,6 +126,25 @@ def charger_entrees(racine: str | Path | None = None, scenario: str = "base",
         entrees[nom] = df[spec["colonnes"]].copy()
     entrees["_sources"] = sources
     return entrees
+
+
+# =========================================================================== scénarios
+def demande_fictive(entrees: dict) -> bool:
+    """Vrai si la demande vient du fichier factice (M2 n'a pas encore produit demande.csv pour ce scénario)."""
+    return "factice" in str(entrees.get("_sources", {}).get("demande", ""))
+
+
+def params_scenario(scenario: dict, demande_est_fictive: bool = True) -> dict:
+    """Paramètres de run() tirés d'un scénario JSON au format commun
+    {"coefficients": {...}, "modules": {"module_4": {...}}}.
+    M4 lit prix_denrees et budget. Le coefficient demande est appliqué par M2 ; M4 ne l'applique que
+    s'il travaille sur la demande factice, pour ne pas le compter deux fois."""
+    coefficients = scenario.get("coefficients", {})
+    params = {"prix_denrees": coefficients.get("prix_denrees", 1.0), "budget": coefficients.get("budget", 1.0)}
+    if demande_est_fictive:
+        params["coef_demande"] = coefficients.get("demande", 1.0)
+    params.update(scenario.get("modules", {}).get(NOM_MODULE, {}))
+    return params
 
 
 # =========================================================================== préparation

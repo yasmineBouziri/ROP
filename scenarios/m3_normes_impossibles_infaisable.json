@@ -1,2 +1,19 @@
-{"nom": "m3_normes_impossibles_infaisable", "description": "Cas infaisable : minimum de calcium doublé, impossible à atteindre avec les portions maximales",
- "module_3": {"coef_normes": {"ca": 2.0}}}
+{
+  "nom": "m3_normes_impossibles_infaisable",
+  "description": "Cas infaisable : minimum de calcium doublé, impossible à atteindre avec les portions maximales",
+  "portee": "module_3",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_3": {
+      "coef_normes": {
+        "ca": 2.0
+      }
+    }
+  }
+}
