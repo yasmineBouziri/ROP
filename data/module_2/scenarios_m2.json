@@ -1,0 +1,8 @@
+{
+  "reference": {},
+  "baisse_demande_20": {"coef_demande": 0.8},
+  "croissance_effectifs_10": {"taux_croissance_effectifs": 0.10},
+  "prudence_elevee": {"tau": 0.8, "marge_securite": 0.10},
+  "sans_historique": {"utiliser_historique": false},
+  "saison_lissee": {"delta_max": 0.3}
+}
