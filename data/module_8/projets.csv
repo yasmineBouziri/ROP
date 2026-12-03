@@ -1,0 +1,9 @@
+projet_id,nom,categorie,cout_dt,gain_estime_dt
+PRJ01,Chambre froide S02,stockage,25000,42000
+PRJ02,Vehicule utilitaire leger,transport,35000,52000
+PRJ03,Rayonnages entrepot S01,stockage,12000,21000
+PRJ04,Logiciel tracabilite lots,systeme,15000,28000
+PRJ05,Groupe electrogene S03,energie,18000,29000
+PRJ06,Transpalettes electriques,manutention,9000,16500
+PRJ07,Kit isolation thermique,stockage,7000,13000
+PRJ08,Formation securite routiere,personnel,5000,11000

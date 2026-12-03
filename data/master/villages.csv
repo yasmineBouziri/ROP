@@ -1,0 +1,9 @@
+village_id,nom,gouvernorat,lat,lon,population,statut
+V01,Village SOS Gammarth,Tunis,36.918,10.287,150,reel
+V02,Village SOS Akouda,Sousse,35.869,10.565,120,reel
+V03,Village SOS Mahres,Sfax,34.529,10.5,110,reel
+V04,Village SOS Siliana,Siliana,36.085,9.37,100,reel
+V05,Foyer Zaghouan,Zaghouan,36.402,10.143,80,fictif
+V06,Foyer Le Kef,Le Kef,36.174,8.705,90,fictif
+V07,Foyer Mahdia,Mahdia,35.504,11.062,85,fictif
+V08,Foyer Gafsa,Gafsa,34.425,8.784,95,fictif

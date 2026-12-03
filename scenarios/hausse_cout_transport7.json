@@ -1,0 +1,10 @@
+{
+  "nom": "hausse_cout_transport7",
+  "portee": "module_7",
+  "description": "Hausse du coût kilométrique de 30 % sur les tournées M7.",
+  "cout_transport": 1.3,
+  "demande": 1.0,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": []
+}

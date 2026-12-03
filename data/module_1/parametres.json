@@ -1,0 +1,20 @@
+{
+  "time_limit": 30,
+  "mip_gap": 0.001,
+  "budget_investissement_dt": 200000,
+  "cout_km_dt": 0.9,
+  "capacite_vehicule_kg": 3000,
+  "frequence_min_livraisons": 8,
+  "dmax_principal_km": 250,
+  "dmax_secours_km": 400,
+  "duree_amortissement_mois": 60,
+  "penalite_non_servie_dt_kg": 2.0,
+  "nb_max_sites": null,
+  "exiger_secours": true,
+  "site_central_base": "S01",
+  "utiliser_couts_m7": true,
+  "demande": 1.0,
+  "cout_transport": 1.0,
+  "budget": 1.0,
+  "sites_fermes": []
+}

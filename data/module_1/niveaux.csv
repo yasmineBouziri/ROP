@@ -1,0 +1,4 @@
+niveau,libelle,facteur_capacite,facteur_cout_fixe,facteur_investissement
+1,petit,1.0,1.0,1.0
+2,moyen,2.0,1.6,1.7
+3,grand,3.5,2.3,2.6

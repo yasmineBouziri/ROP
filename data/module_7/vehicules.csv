@@ -1,0 +1,5 @@
+vehicule_id,site_id,capacite_kg,cout_km,cout_fixe_dt
+VEH01,S01,1000,0.8,20
+VEH02,S01,1500,1.0,30
+VEH03,S01,2000,1.2,40
+VEH04,S01,3000,1.6,60
