@@ -20,6 +20,9 @@ from modules.module_8 import (  # noqa: E402
     ErreurValidationM8,
     _preparer_tournees,
     comparer_scenarios,
+    est_format_m7,
+    filtrer_tournees_m7_par_periode,
+    generer_besoins_depuis_tournees,
     inspecter_etapes_tournees,
     preparer_donnees_gantt,
     resoudre_affectation_personnel,
@@ -720,3 +723,35 @@ def test_taux_utilisation_disponibilites_partielles_multi_plages_et_chevauchemen
     kz = _kpi_dict(res_z)
     assert kz["heures_disponibles_horizon"] == pytest.approx(0.0)
     assert kz["taux_utilisation_disponibilites"] == pytest.approx(0.0)
+
+
+def test_integration_format_m7_natif():
+    """M8 accepte une sortie réelle de M7 (heure_arrivee < heure_depart, IDs T01_VEH01)."""
+    base_data = _charger_donnees_csv()
+    tournees_m7 = pd.DataFrame(
+        [
+            {"tournee_id": "T01_VEH01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": 7.42, "heure_depart": 7.92, "quantite_kg": 450.0},
+            {"tournee_id": "T01_VEH01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 2, "village_id": "V05", "heure_arrivee": 8.98, "heure_depart": 9.48, "quantite_kg": 350.0},
+            {"tournee_id": "T02_VEH01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V04", "heure_arrivee": 9.0, "heure_depart": 9.5, "quantite_kg": 300.0},
+        ]
+    )
+    assert est_format_m7(tournees_m7) is True
+    assert est_format_m7(base_data["tournees"]) is False
+
+    df_p1, periodes = filtrer_tournees_m7_par_periode(tournees_m7, periode=1)
+    assert periodes == [1, 2]
+    assert list(df_p1["tournee_id"].unique()) == ["T01_VEH01"]
+
+    besoins_m7 = generer_besoins_depuis_tournees(df_p1, base_data["besoins"])
+    res = run(
+        {
+            "tournees": df_p1,
+            "personnel": base_data["personnel"],
+            "besoins": besoins_m7,
+            "projets": base_data["projets"],
+        },
+        {"convention_horaire": "m7", "budget_max": 60000.0},
+    )
+    assert res["status"] == "OPTIMAL"
+    assert res["meta"]["convention_horaire"] == "m7"
+    assert res["resultats"]["etat_tournees"].loc[0, "etat_tournee"] == "couverte"

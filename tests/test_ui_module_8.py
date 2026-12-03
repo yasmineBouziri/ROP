@@ -88,7 +88,7 @@ def test_ui_02_dependances_disponibles_et_secours(tmp_path, monkeypatch):
     """Vérifie la détection des sources M7 vs secours autonome et des fichiers M8."""
     mod = _importer_page_m8()
 
-    etat_depot = mod.charger_entrees_m8(scenario_actif="base")
+    etat_depot = mod.charger_entrees_m8(scenario_actif="base8")
     assert etat_depot["pret"] is True
     assert etat_depot["erreurs"] == []
     deps_par_nom = {d["nom"]: d for d in etat_depot["dependances"]}
@@ -100,7 +100,7 @@ def test_ui_02_dependances_disponibles_et_secours(tmp_path, monkeypatch):
     _creer_csv_complets(tmp_path, avec_m7=True)
     monkeypatch.setattr(mod, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(mod, "OUTPUTS_DIR", tmp_path / "outputs")
-    etat_m7 = mod.charger_entrees_m8(scenario_actif="base")
+    etat_m7 = mod.charger_entrees_m8(scenario_actif="base8")
     assert etat_m7["pret"] is True
     assert etat_m7["utilise_secours"] is False
     deps_m7 = {d["nom"]: d for d in etat_m7["dependances"]}
@@ -118,7 +118,7 @@ def test_ui_03_dependances_manquantes_et_colonnes_attendues(tmp_path, monkeypatc
     monkeypatch.setattr(mod, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(mod, "OUTPUTS_DIR", tmp_path / "outputs")
 
-    etat = mod.charger_entrees_m8(scenario_actif="base")
+    etat = mod.charger_entrees_m8(scenario_actif="base8")
     assert etat["pret"] is False
     deps = {d["nom"]: d for d in etat["dependances"]}
     assert deps["personnel"]["etat"] == "manquant"
@@ -159,7 +159,7 @@ def test_ui_04_05_06_resolution_kpis_separes_scatter_et_graphiques(tmp_path, mon
     assert len(at.success) >= 1
     assert len(at.dataframe) >= 4
 
-    dossier_out = tmp_path / "outputs" / "base" / "module_8"
+    dossier_out = tmp_path / "outputs" / "base8" / "module_8"
     assert (dossier_out / "planning.csv").exists()
     assert (dossier_out / "investissements.csv").exists()
 
@@ -172,10 +172,10 @@ def test_ui_04_05_06_resolution_kpis_separes_scatter_et_graphiques(tmp_path, mon
 
     # Vérifie les 3 catégories de KPIs (Global, Problème A, Problème B)
     mod = _importer_page_m8()
-    etat = mod.charger_entrees_m8(scenario_actif="base")
+    etat = mod.charger_entrees_m8(scenario_actif="base8")
     nb_projets = len(etat["entrees"]["projets"])
 
-    kpis_glob = mod.selectionner_kpis_globaux(res, "base")
+    kpis_glob = mod.selectionner_kpis_globaux(res, "base8")
     kpis_a = mod.selectionner_kpis_partie_a(res)
     kpis_b = mod.selectionner_kpis_partie_b(res, nb_projets)
     assert len(kpis_glob) == 4
@@ -263,8 +263,8 @@ def test_ui_07_statuts_erreurs_validation_et_gurobi_manquant(tmp_path, monkeypat
 def test_ui_08_coherence_selection_et_comparaison_scenarios(tmp_path, monkeypatch):
     """Les scénarios JSON de `scenarios/` alimentent à l'identique la sélection et la comparaison."""
     mod = _importer_page_m8()
-    # Sans JSON dans scenarios/, seul 'base' est proposé (pas de scénarios fantômes)
-    assert list(mod.catalogue_scenarios_m8({}).keys()) == ["base"]
+    # Sans JSON dans scenarios/, seul 'base8' est proposé (pas de scénarios fantômes)
+    assert list(mod.catalogue_scenarios_m8({}).keys()) == ["base8"]
 
     # Les fichiers JSON présents dans ROP/scenarios/ sont bien détectés
     sc_dir = _copier_scenarios_json(tmp_path)
@@ -320,3 +320,39 @@ def test_ui_08_coherence_selection_et_comparaison_scenarios(tmp_path, monkeypatc
     assert "Session" in df_comp.columns
     assert any("Référence" in str(v) for v in df_comp["Session"])
     assert any("Exécuté en session" in str(v) for v in df_comp["Session"])
+
+
+def test_ui_09_adaptation_sortie_m7_et_filtrage_scenarios(tmp_path, monkeypatch):
+    """L'IHM M8 adapte les sorties natives M7 et ignore les scénarios propres à M1/M7."""
+    mod = _importer_page_m8()
+    _creer_csv_complets(tmp_path, avec_m7=False)
+    out_m7 = tmp_path / "outputs" / "base7" / "module_7"
+    out_m7.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        [
+            {"tournee_id": "T01_VEH01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": 7.42, "heure_depart": 7.92, "quantite_kg": 450.0},
+            {"tournee_id": "T01_VEH01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 2, "village_id": "V05", "heure_arrivee": 8.98, "heure_depart": 9.48, "quantite_kg": 350.0},
+            {"tournee_id": "T02_VEH01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V04", "heure_arrivee": 9.0, "heure_depart": 9.5, "quantite_kg": 300.0},
+        ]
+    ).to_csv(out_m7 / "tournees.csv", index=False)
+
+    sc_dir = tmp_path / "scenarios"
+    sc_dir.mkdir(parents=True, exist_ok=True)
+    (sc_dir / "base8.json").write_text('{"nom":"base8","module":8,"portee":"module_8","params":{"budget_max":60000}}', encoding="utf-8")
+    (sc_dir / "base1.json").write_text('{"nom":"base1","portee":"module_1","coefficients":{"demande":1.0}}', encoding="utf-8")
+    (sc_dir / "base7.json").write_text('{"nom":"base7","portee":"module_7","demande":1.0}', encoding="utf-8")
+
+    monkeypatch.setattr(mod, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(mod, "OUTPUTS_DIR", tmp_path / "outputs")
+    monkeypatch.setattr(mod, "SCENARIOS_DIR", sc_dir)
+
+    sc_m8 = mod.charger_scenarios_enregistres_m8()
+    assert list(sc_m8.keys()) == ["base8"]
+
+    etat = mod.charger_entrees_m8(scenario_actif="base8", periode_m7=1)
+    assert etat["pret"] is True
+    assert etat["est_format_m7"] is True
+    assert etat["convention_horaire"] == "m7"
+    assert etat["periodes_m7"] == [1, 2]
+    assert etat["besoins_auto_m7"] is True
+    assert list(etat["entrees"]["tournees"]["tournee_id"].unique()) == ["T01_VEH01"]

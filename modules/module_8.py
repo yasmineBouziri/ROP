@@ -76,7 +76,8 @@ ENTREES = {
 
 ROLES_VALIDES = {"chauffeur", "logisticien", "benevole"}
 CONVENTION_HORAIRE_DEFINITIVE = "trajet"
-CONVENTIONS_HORAIRES = {CONVENTION_HORAIRE_DEFINITIVE}
+CONVENTION_HORAIRE_M7 = "m7"
+CONVENTIONS_HORAIRES = {CONVENTION_HORAIRE_DEFINITIVE, CONVENTION_HORAIRE_M7}
 TAMPON_TRANSITION_DEFAUT_MIN = 60.0
 
 COLONNES_PLANNING = ["personne_id", "tournee_id", "role", "creneau", "heures"]
@@ -239,13 +240,15 @@ def inspecter_etapes_tournees(
 ) -> pd.DataFrame:
     """Reconstruit la chronologie étape par étape de chaque tournée (même journée).
 
-    Convention pour le moment `"trajet"` : `heure_depart` est le début,
-    `heure_arrivee` est la fin (`heure_arrivee >= heure_depart`).
+    - `"trajet"` (défaut) : `heure_depart` est le début, `heure_arrivee` est la fin
+      (`heure_arrivee >= heure_depart`).
+    - `"m7"` (format M7 natif) : `heure_arrivee` est l'arrivée au village et
+      `heure_depart` le départ après service (`heure_depart >= heure_arrivee`).
     """
-    if convention_horaire != CONVENTION_HORAIRE_DEFINITIVE:
+    if convention_horaire not in CONVENTIONS_HORAIRES:
         raise ErreurValidationM8(
             f"convention_horaire invalide {convention_horaire!r} : "
-            f"la convention pour le moment est '{CONVENTION_HORAIRE_DEFINITIVE}'."
+            f"conventions acceptées {sorted(CONVENTIONS_HORAIRES)}."
         )
 
     colonnes_sortie = [
@@ -344,13 +347,16 @@ def inspecter_etapes_tournees(
         for _, row in grp_sorted.iterrows():
             h_arr = _parse_heure(row["heure_arrivee"])
             h_dep = _parse_heure(row["heure_depart"])
-            h_start, h_end = h_dep, h_arr
+            if convention_horaire == CONVENTION_HORAIRE_M7:
+                h_start, h_end = h_arr, h_dep
+            else:
+                h_start, h_end = h_dep, h_arr
 
             if h_end < h_start - 1e-9:
                 raise ErreurValidationM8(
                     f"Horaire invalide sur tournée {tournee_id}, ordre {row['_ordre_num']} : "
-                    f"arrivée ({_format_heure(h_end)}) antérieure au départ ({_format_heure(h_start)}) "
-                    f"(convention 'trajet', même journée obligatoire)."
+                    f"fin ({_format_heure(h_end)}) antérieure au début ({_format_heure(h_start)}) "
+                    f"(convention '{convention_horaire}', même journée obligatoire)."
                 )
 
             if has_date_pair:
@@ -476,6 +482,122 @@ def _preparer_tournees(
         )
 
     return pd.DataFrame(lignes).sort_values("debut_h").reset_index(drop=True)
+
+
+def est_format_m7(df_tournees: pd.DataFrame | None) -> bool:
+    """Détecte si un DataFrame `tournees` suit la convention horaire de M7.
+
+    M7 écrit `heure_arrivee <= heure_depart` (arrivée chez le village puis départ
+    après service), avec au moins une ligne où `heure_arrivee < heure_depart`.
+    """
+    if df_tournees is None or not isinstance(df_tournees, pd.DataFrame) or df_tournees.empty:
+        return False
+    if not {"heure_arrivee", "heure_depart"} <= set(df_tournees.columns):
+        return False
+    try:
+        arr = [_parse_heure(v) for v in df_tournees["heure_arrivee"]]
+        dep = [_parse_heure(v) for v in df_tournees["heure_depart"]]
+    except ErreurValidationM8:
+        return False
+    return all(a <= d + 1e-9 for a, d in zip(arr, dep)) and any(
+        a < d - 1e-9 for a, d in zip(arr, dep)
+    )
+
+
+def filtrer_tournees_m7_par_periode(
+    df_tournees: pd.DataFrame,
+    periode: int | None = None,
+) -> tuple[pd.DataFrame, list[int]]:
+    """Extrait les périodes M7 (`T01_...` -> 1) et filtre sur une journée/période."""
+    if df_tournees.empty or "tournee_id" not in df_tournees.columns:
+        return df_tournees, []
+    tids = df_tournees["tournee_id"].astype(str).str.strip()
+    periodes_trouvees: set[int] = set()
+    periodes_par_ligne: list[int | None] = []
+    for tid in tids:
+        match = re.match(r"^T(\d+)_", tid)
+        if match:
+            p_num = int(match.group(1))
+            periodes_trouvees.add(p_num)
+            periodes_par_ligne.append(p_num)
+        else:
+            periodes_par_ligne.append(None)
+
+    periodes_triees = sorted(periodes_trouvees)
+    if not periodes_triees:
+        return df_tournees, []
+
+    p_cible = periode if periode in periodes_triees else periodes_triees[0]
+    masque = [p == p_cible for p in periodes_par_ligne]
+    return df_tournees.loc[masque].reset_index(drop=True), periodes_triees
+
+
+def generer_besoins_depuis_tournees(
+    df_tournees: pd.DataFrame,
+    df_besoins_existants: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Produit des besoins standards compatibles pour les tournées M7 non listées.
+
+    Conserve les besoins existants pour tout `tournee_id` déjà présent et
+    complète uniquement les tournées manquantes (ex. `T01_VEH01` issues de M7).
+    """
+    colonnes = [
+        "tournee_id",
+        "role",
+        "nombre_souhaite",
+        "nombre_minimal",
+        "competence_requise",
+        "priorite_tournee",
+    ]
+    if df_tournees.empty or "tournee_id" not in df_tournees.columns:
+        return pd.DataFrame(columns=colonnes)
+
+    tids_tournees = [
+        _normaliser_id(v, "tournee_id")
+        for v in df_tournees["tournee_id"].drop_duplicates().tolist()
+    ]
+    tids_set = set(tids_tournees)
+
+    lignes_existantes = pd.DataFrame(columns=colonnes)
+    tids_couverts: set[str] = set()
+    if isinstance(df_besoins_existants, pd.DataFrame) and not df_besoins_existants.empty:
+        tmp = df_besoins_existants.copy()
+        tmp["tournee_id"] = tmp["tournee_id"].apply(lambda v: _normaliser_id(v, "tournee_id"))
+        tmp = tmp[tmp["tournee_id"].isin(tids_set)].copy()
+        if not tmp.empty:
+            for c, defaut_c in (("competence_requise", ""), ("priorite_tournee", 1)):
+                if c not in tmp.columns:
+                    tmp[c] = defaut_c
+            lignes_existantes = tmp[colonnes]
+            tids_couverts = set(lignes_existantes["tournee_id"])
+
+    modeles_roles = [
+        ("chauffeur", 1, 1, "permis_poids_lourd", 1),
+        ("logisticien", 1, 1, "gestion_stock", 1),
+        ("benevole", 1, 0, "aide_livraison", 1),
+    ]
+    nouvelles: list[dict[str, Any]] = []
+    for tid in tids_tournees:
+        if tid in tids_couverts:
+            continue
+        for role, souh, mini, comp, prio in modeles_roles:
+            nouvelles.append(
+                {
+                    "tournee_id": tid,
+                    "role": role,
+                    "nombre_souhaite": souh,
+                    "nombre_minimal": mini,
+                    "competence_requise": comp,
+                    "priorite_tournee": prio,
+                }
+            )
+
+    if not nouvelles:
+        return lignes_existantes.reset_index(drop=True)
+    df_nouv = pd.DataFrame(nouvelles, columns=colonnes)
+    if lignes_existantes.empty:
+        return df_nouv
+    return pd.concat([lignes_existantes, df_nouv], ignore_index=True)
 
 
 # ---------------------------------------------------------------------------
@@ -801,10 +923,10 @@ def _valider_parametres(params: dict[str, Any]) -> dict[str, Any]:
     """Valide et normalise tous les paramètres utilisateur du module."""
     p = dict(params)
     convention = str(p.get("convention_horaire", CONVENTION_HORAIRE_DEFINITIVE))
-    if convention != CONVENTION_HORAIRE_DEFINITIVE:
+    if convention not in CONVENTIONS_HORAIRES:
         raise ErreurValidationM8(
-            f"convention_horaire invalide {convention!r} : la convention définitive est "
-            f"'{CONVENTION_HORAIRE_DEFINITIVE}'."
+            f"convention_horaire invalide {convention!r} : conventions acceptées "
+            f"{sorted(CONVENTIONS_HORAIRES)}."
         )
     p["convention_horaire"] = convention
 

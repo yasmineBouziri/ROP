@@ -27,12 +27,18 @@ from config.settings import (
 )
 from modules.module_8 import (
     CONVENTION_HORAIRE_DEFINITIVE,
+    CONVENTION_HORAIRE_M7,
     ENTREES,
     TAMPON_TRANSITION_DEFAUT_MIN,
     ErreurValidationM8,
     comparer_scenarios,
+    est_format_m7,
+    filtrer_tournees_m7_par_periode,
+    generer_besoins_depuis_tournees,
     run as executer_modele_m8,
 )
+
+SCENARIO_DEFAUT_M8 = "base8"
 from ui.components import (
     afficher_avertissement,
     afficher_donnees_indisponibles,
@@ -237,9 +243,19 @@ def _resoudre_source_entree(
     if cle == "tournees":
         candidats = [
             (
-                OUTPUTS_DIR / (_slug_scenario(scenario_actif) or "base") / "module_7" / "tournees.csv",
+                OUTPUTS_DIR / (_slug_scenario(scenario_actif) or SCENARIO_DEFAUT_M8) / "module_7" / "tournees.csv",
                 "ok",
                 f"Module M7 ({scenario_actif})",
+            ),
+            (
+                OUTPUTS_DIR / "base7" / "module_7" / "tournees.csv",
+                "ok",
+                "Module M7 (base7)",
+            ),
+            (
+                OUTPUTS_DIR / "base" / "module_7" / "tournees.csv",
+                "ok",
+                "Module M7 (base)",
             ),
             (
                 PROJECT_ROOT / str(spec["source"]),
@@ -271,8 +287,9 @@ def _colonnes_obligatoires_entree(cle: str, spec: dict[str, Any]) -> list[str]:
 
 
 def charger_entrees_m8(
-    scenario_actif: str = "base",
+    scenario_actif: str = SCENARIO_DEFAUT_M8,
     uploads: dict[str, Any] | None = None,
+    periode_m7: int | None = None,
 ) -> dict[str, Any]:
     """Charge les entrées CSV de M8 et inspecte précisément les dépendances."""
     uploads = uploads or {}
@@ -347,12 +364,35 @@ def charger_entrees_m8(
         producteurs[cle] = producteur
 
     pret = len(erreurs) == 0 and len(entrees) == len(ENTREES)
+    format_m7 = False
+    periodes_m7: list[int] = []
+    besoins_auto_m7 = False
+    if pret and est_format_m7(entrees.get("tournees")):
+        format_m7 = True
+        df_t_filtree, periodes_m7 = filtrer_tournees_m7_par_periode(
+            entrees["tournees"], periode_m7
+        )
+        entrees["tournees"] = df_t_filtree
+        tids_t = set(df_t_filtree["tournee_id"].astype(str).str.strip())
+        tids_b = set(entrees["besoins"]["tournee_id"].astype(str).str.strip())
+        if tids_t != tids_b:
+            entrees["besoins"] = generer_besoins_depuis_tournees(
+                df_t_filtree, entrees["besoins"]
+            )
+            besoins_auto_m7 = True
+
     return {
         "entrees": entrees,
         "dependances": dependances,
         "producteurs": producteurs,
         "erreurs": erreurs,
         "utilise_secours": utilise_secours,
+        "est_format_m7": format_m7,
+        "periodes_m7": periodes_m7,
+        "besoins_auto_m7": besoins_auto_m7,
+        "convention_horaire": (
+            CONVENTION_HORAIRE_M7 if format_m7 else CONVENTION_HORAIRE_DEFINITIVE
+        ),
         "pret": pret,
     }
 
@@ -370,7 +410,12 @@ def charger_scenarios_enregistres_m8() -> dict[str, dict[str, Any]]:
         if not isinstance(contenu, dict):
             continue
         portee = str(contenu.get("portee", "commun"))
-        if portee in ("commun", "module_8", "m8"):
+        if (
+            portee in ("module_8", "m8")
+            or contenu.get("module") == 8
+            or "module_8" in contenu.get("modules", {})
+            or (portee == "commun" and isinstance(contenu.get("params"), dict))
+        ):
             catalogue[chemin.stem] = contenu
     return catalogue
 
@@ -403,7 +448,7 @@ def enregistrer_scenario_m8(
 
 def sauvegarder_sorties_m8(scenario: str, resultats: dict[str, pd.DataFrame]) -> Path:
     """Persiste les DataFrames de résultats dans `outputs/<scenario>/module_8/`."""
-    dossier = OUTPUTS_DIR / (_slug_scenario(scenario) or "base") / "module_8"
+    dossier = OUTPUTS_DIR / (_slug_scenario(scenario) or SCENARIO_DEFAUT_M8) / "module_8"
     dossier.mkdir(parents=True, exist_ok=True)
     for nom, df in resultats.items():
         if isinstance(df, pd.DataFrame):
@@ -435,16 +480,22 @@ def catalogue_scenarios_m8(
             "modifications": mods,
         }
 
-    if "base" in scenarios_json:
-        catalogue["base"] = _entree_depuis_json("base", scenarios_json["base"])
+    if SCENARIO_DEFAUT_M8 in scenarios_json:
+        catalogue[SCENARIO_DEFAUT_M8] = _entree_depuis_json(
+            SCENARIO_DEFAUT_M8, scenarios_json[SCENARIO_DEFAUT_M8]
+        )
+    elif "base" in scenarios_json:
+        catalogue[SCENARIO_DEFAUT_M8] = _entree_depuis_json(
+            SCENARIO_DEFAUT_M8, scenarios_json["base"]
+        )
     else:
-        catalogue["base"] = {
+        catalogue[SCENARIO_DEFAUT_M8] = {
             "libelle": "Configuration standard (60 000 DT · tampon 60 min)",
             "modifications": {},
         }
 
     for nom, contenu in scenarios_json.items():
-        if nom == "base":
+        if nom in (SCENARIO_DEFAUT_M8, "base"):
             continue
         catalogue[nom] = _entree_depuis_json(nom, contenu)
 
@@ -543,7 +594,7 @@ def statut_badge_depuis_resultat(res: dict[str, Any]) -> tuple[str, str]:
 
 def selectionner_kpis_globaux(
     res: dict[str, Any],
-    scenario_execute: str = "base",
+    scenario_execute: str = SCENARIO_DEFAUT_M8,
 ) -> list[dict[str, Any]]:
     """Sélectionne 4 KPIs globaux synthétiques (vue générale neutre de M8)."""
     k = _kpi_map(res.get("kpi", []))
@@ -1166,7 +1217,7 @@ def _initialiser_etat_session() -> None:
     st.session_state.setdefault("m8_erreur", None)
     st.session_state.setdefault("m8_params_resolus", None)
     st.session_state.setdefault("m8_entrees_utilisees", None)
-    st.session_state.setdefault("m8_scenario_charge", "base")
+    st.session_state.setdefault("m8_scenario_charge", SCENARIO_DEFAUT_M8)
     st.session_state.setdefault("m8_scenario_resolu", None)
     st.session_state.setdefault("m8_scenarios_executes", {})
     st.session_state.setdefault("m8_budget_max", _BUDGET_DEFAUT_DT)
@@ -1206,10 +1257,12 @@ def _appliquer_scenario_dans_widgets(
         st.session_state["m8_activer_mip_gap"] = False
 
 
-def _collecter_params_courants() -> dict[str, Any]:
+def _collecter_params_courants(
+    convention_horaire: str = CONVENTION_HORAIRE_DEFINITIVE,
+) -> dict[str, Any]:
     """Construit le dictionnaire `params` exactement attendu par `module_8.run()`."""
     params: dict[str, Any] = {
-        "convention_horaire": CONVENTION_HORAIRE_DEFINITIVE,
+        "convention_horaire": convention_horaire,
         "budget_max": float(st.session_state.get("m8_budget_max", _BUDGET_DEFAUT_DT)),
         "tampon_transition_min": float(
             st.session_state.get("m8_tampon_min", TAMPON_TRANSITION_DEFAUT_MIN)
@@ -1599,18 +1652,20 @@ def afficher_page_module_8() -> None:
     uploads_courants = {
         cle: st.session_state.get(f"m8_imp_{cle}") for cle in ENTREES
     }
-    scenario_courant = str(st.session_state.get("m8_scenario_charge", "base"))
+    scenario_courant = str(st.session_state.get("m8_scenario_charge", SCENARIO_DEFAUT_M8))
     etat_donnees = charger_entrees_m8(
         scenario_actif=scenario_courant,
         uploads=uploads_courants,
+        periode_m7=st.session_state.get("m8_periode_m7"),
     )
+    convention_active = etat_donnees.get("convention_horaire", CONVENTION_HORAIRE_DEFINITIVE)
     catalogue_scenarios = catalogue_scenarios_m8(
         scenarios_json,
         etat_donnees["entrees"].get("personnel"),
     )
     if scenario_courant not in catalogue_scenarios:
-        scenario_courant = "base"
-        st.session_state["m8_scenario_charge"] = "base"
+        scenario_courant = SCENARIO_DEFAUT_M8
+        st.session_state["m8_scenario_charge"] = SCENARIO_DEFAUT_M8
 
     peut_resoudre = bool(etat_donnees["pret"] and gurobi_ok)
 
@@ -1646,6 +1701,11 @@ def afficher_page_module_8() -> None:
             "Sorties M7 absentes : utilisation du jeu de test autonome "
             "data/module_8/tournees_m7_test.csv."
         )
+    elif etat_donnees.get("est_format_m7"):
+        message_etat = (
+            "Tournées M7 détectées : adaptation automatique des horaires (convention m7) "
+            "et des besoins par tournée."
+        )
 
     def _render_parametres() -> None:
         options_sc = list(catalogue_scenarios.keys())
@@ -1677,7 +1737,22 @@ def afficher_page_module_8() -> None:
                     f"Données prêtes : {nb_t} tournée(s) · "
                     f"{len(ent_apercu['personnel'])} personne(s) · "
                     f"{len(ent_apercu['besoins'])} besoin(s) · "
-                    f"{len(ent_apercu['projets'])} projet(s) · convention `{CONVENTION_HORAIRE_DEFINITIVE}`."
+                    f"{len(ent_apercu['projets'])} projet(s) · convention `{convention_active}`."
+                )
+
+        if etat_donnees.get("periodes_m7"):
+            periodes_dispo = etat_donnees["periodes_m7"]
+            if st.session_state.get("m8_periode_m7") not in periodes_dispo:
+                st.session_state["m8_periode_m7"] = periodes_dispo[0]
+            st.selectbox(
+                "Période M7 à planifier (1 journée)",
+                periodes_dispo,
+                key="m8_periode_m7",
+            )
+            if etat_donnees.get("besoins_auto_m7"):
+                st.caption(
+                    "Besoins d'équipage complétés automatiquement pour les tournées M7 "
+                    "(1 chauffeur, 1 logisticien, 1 bénévole optionnel par tournée)."
                 )
 
         note_sc = _resume_hypotheses_entrees_scenario(scenario_courant, catalogue_scenarios)
@@ -1764,7 +1839,7 @@ def afficher_page_module_8() -> None:
             )
 
     def _render_actions_gauche() -> None:
-        params_courants = _collecter_params_courants()
+        params_courants = _collecter_params_courants(convention_active)
         mods_sc = catalogue_scenarios.get(scenario_courant, {}).get("modifications", {})
         mods_entrees = {
             k: v
@@ -1798,8 +1873,8 @@ def afficher_page_module_8() -> None:
     def _on_resoudre() -> None:
         if not peut_resoudre:
             return
-        params = _collecter_params_courants()
-        sc_actif = str(st.session_state.get("m8_scenario_charge", "base"))
+        params = _collecter_params_courants(convention_active)
+        sc_actif = str(st.session_state.get("m8_scenario_charge", SCENARIO_DEFAUT_M8))
         entrees_copies = preparer_entrees_scenario_m8(
             etat_donnees["entrees"],
             sc_actif,
@@ -1876,7 +1951,7 @@ def afficher_page_module_8() -> None:
                 )
             return
 
-        params_courants = _collecter_params_courants()
+        params_courants = _collecter_params_courants(convention_active)
         params_resolus = st.session_state.get("m8_params_resolus")
         sc_resolu = str(st.session_state.get("m8_scenario_resolu") or scenario_courant)
         if (params_resolus is not None and params_resolus != params_courants) or sc_resolu != scenario_courant:
@@ -1915,7 +1990,7 @@ def afficher_page_module_8() -> None:
             zone_export(
                 resultats,
                 kpis=res_courant.get("kpi"),
-                nom_fichier=f"module_8_{_slug_scenario(sc_resolu) or 'base'}",
+                nom_fichier=f"module_8_{_slug_scenario(sc_resolu) or SCENARIO_DEFAUT_M8}",
             )
             df_plan = resultats.get("planning")
             df_inv_exp = resultats.get("investissements")
@@ -1949,7 +2024,7 @@ def afficher_page_module_8() -> None:
         else {}
     )
     params_base_comparaison = {
-        "convention_horaire": CONVENTION_HORAIRE_DEFINITIVE,
+        "convention_horaire": convention_active,
         "budget_max": _BUDGET_DEFAUT_DT,
         "tampon_transition_min": float(TAMPON_TRANSITION_DEFAUT_MIN),
     }
