@@ -1,0 +1,11 @@
+{
+  "nom": "budget_etendu_150pct",
+  "module": 8,
+  "portee": "module_8",
+  "description": "Budget étendu à 150 % (90 000 DT)",
+  "params": {
+    "convention_horaire": "trajet",
+    "budget_max": 90000.0,
+    "tampon_transition_min": 60.0
+  }
+}

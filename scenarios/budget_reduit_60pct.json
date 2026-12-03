@@ -1,0 +1,11 @@
+{
+  "nom": "budget_reduit_60pct",
+  "module": 8,
+  "portee": "module_8",
+  "description": "Budget réduit à 60 % (36 000 DT)",
+  "params": {
+    "convention_horaire": "trajet",
+    "budget_max": 36000.0,
+    "tampon_transition_min": 60.0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "nom": "effectif_reduit",
+  "module": 8,
+  "portee": "module_8",
+  "description": "Effectif réduit (sans PER01 et PER11)",
+  "params": {
+    "convention_horaire": "trajet",
+    "budget_max": 60000.0,
+    "tampon_transition_min": 60.0
+  },
+  "modifications": {
+    "personnes_indisponibles": [
+      "PER01",
+      "PER11"
+    ]
+  }
+}
