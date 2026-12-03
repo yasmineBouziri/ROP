@@ -26,41 +26,46 @@ EPS = 1e-6
 
 # --------------------------------------------------------------------------- #
 # Declaration des entrees (contrat d'echange)
-# "dossier" : "outputs" = sortie d'un autre module (outputs/<scenario>/<source>)
-#             "data"    = fichier propre a M6 (data/<source>)
+# "source"  : chemin relatif a la racine ({scenario} = nom du scenario)
+# "factice" : fichier de test utilise tant que le module amont n'a rien produit
+# Ordre de lecture : outputs/<scenario>/... -> outputs/base/... -> factice
 # --------------------------------------------------------------------------- #
 ENTREES = {
     "demande": {
-        "source": "module_2_test/demande.csv",
-        "dossier": "outputs",
+        "source": "outputs/{scenario}/module_2/demande.csv",
+        "factice": "data/module_6/factices/demande.csv",
         "colonnes": ["village_id", "produit_id", "periode", "quantite_kg"],
     },
     "stocks": {
-        "source": "module_5_test/stocks.csv",
-        "dossier": "outputs",
+        "source": "outputs/{scenario}/module_5/stocks.csv",
+        "factice": "data/module_6/factices/stocks.csv",
         "colonnes": ["site_id", "produit_id", "periode", "stock_debut_kg", "entree_kg"],
     },
     "reseau": {
-        "source": "module_1/reseau.csv",
-        "dossier": "outputs",
+        "source": "outputs/{scenario}/module_1/reseau.csv",
+        "factice": "data/module_6/factices/reseau.csv",
         "colonnes": ["site_id", "periode", "ouvert"],
     },
     "affectation": {
-        "source": "module_1/affectation.csv",
-        "dossier": "outputs",
+        "source": "outputs/{scenario}/module_1/affectation.csv",
+        "factice": "data/module_6/factices/affectation.csv",
         "colonnes": ["village_id", "site_principal", "site_secours"],
     },
     "priorites": {
-        "source": "module_6/priorites.csv",
-        "dossier": "data",
+        "source": "data/module_6/priorites.csv",
         "colonnes": ["produit_id", "poids"],
     },
     "couts": {
-        "source": "module_6/couts_acheminement.csv",
-        "dossier": "data",
+        "source": "data/module_6/couts_acheminement.csv",
         "colonnes": ["site_id", "village_id", "cout_kg"],
     },
 }
+
+PRODUCTEURS = {"demande": "M2 — Besoins", "stocks": "M5 — Stocks", "reseau": "M1 — Réseau",
+               "affectation": "M1 — Réseau"}
+
+# Cles des scenarios partages (scenarios/*.json) -> parametres de M6
+ALIAS_SCENARIO = {"demande": "facteur_demande", "stock": "facteur_stock"}
 
 PARAMS_DEFAUT = {
     "gamma": 0.01,               # poids du terme "usage du stock"
@@ -90,24 +95,91 @@ _DEFINITION_KPI = [
 # --------------------------------------------------------------------------- #
 # Chargement et validation
 # --------------------------------------------------------------------------- #
-def charger_entrees(racine=".", scenario: str = "base", factices: bool = False) -> dict:
+def _candidats(racine: Path, nom: str, scenario: str, factices: bool) -> list[tuple[Path, str]]:
+    """Chemins possibles d'une entree, dans l'ordre de priorite, avec leur etat ('ok' ou 'secours')."""
+    spec = ENTREES[nom]
+    factice = [(racine / spec["factice"], "secours")] if "factice" in spec else []
+    if factices and factice:
+        return factice
+    reels = [(racine / spec["source"].format(scenario=scenario), "ok")]
+    if scenario != "base" and "{scenario}" in spec["source"]:
+        # scenario propre a M6 : les modules amont n'ont pas ete relances, on lit leurs sorties de base
+        reels.append((racine / spec["source"].format(scenario="base"), "ok"))
+    return reels + factice
+
+
+def _relatif(chemin: Path, racine: Path) -> str:
+    try:
+        return chemin.resolve().relative_to(racine.resolve()).as_posix()
+    except ValueError:
+        return str(chemin)
+
+
+def diagnostic_entrees(racine=".", scenario: str = "base", factices: bool = False,
+                       remplacements: dict | None = None) -> list[dict]:
+    """Etat de chaque entree pour l'IHM : ok (sortie reelle ou import), secours (fichier factice), manquant."""
+    racine, remplacements = Path(racine), remplacements or {}
+    etats = []
+    for nom, spec in ENTREES.items():
+        if nom in remplacements:
+            manque = [c for c in spec["colonnes"] if c not in remplacements[nom].columns]
+            etats.append({"nom": nom, "etat": "manquant" if manque else "ok",
+                          "chemin": f"Colonnes manquantes : {manque}" if manque else "Fichier importé"})
+            continue
+        trouve = next(((c, e) for c, e in _candidats(racine, nom, scenario, factices) if c.exists()), None)
+        if trouve is None:
+            etats.append({"nom": nom, "etat": "manquant",
+                          "chemin": "Attendu : " + spec["source"].format(scenario=scenario)})
+        elif trouve[1] == "secours":
+            etats.append({"nom": nom, "etat": "secours",
+                          "chemin": f"Fichier factice ({_relatif(trouve[0], racine)}) en attendant "
+                                    + spec["source"].format(scenario=scenario)})
+        else:
+            etats.append({"nom": nom, "etat": "ok", "chemin": _relatif(trouve[0], racine)})
+    return etats
+
+
+def charger_entrees(racine=".", scenario: str = "base", factices: bool = False,
+                    remplacements: dict | None = None) -> dict:
     """Lit les CSV declares dans ENTREES et retourne {nom: DataFrame}.
 
-    factices=True lit les fichiers de test dans data/module_6/factices/
-    (utile tant que M1, M2 et M5 n'ont pas livre leurs sorties).
+    Pour chaque entree : fichier importe (remplacements), sinon sortie du module amont
+    (outputs/<scenario>/..., puis outputs/base/...), sinon fichier factice de data/module_6/factices/.
+    factices=True force les fichiers factices. La cle "_sources" indique le fichier lu.
     """
-    racine = Path(racine)
-    entrees = {}
-    for nom, spec in ENTREES.items():
-        if spec["dossier"] == "data":
-            chemin = racine / "data" / spec["source"]
-        elif factices:
-            chemin = racine / "data" / "module_6" / "factices" / Path(spec["source"]).name
-        else:
-            chemin = racine / "outputs" / scenario / spec["source"]
-        dtypes = {c: str for c in _COLONNES_TEXTE}
+    racine, remplacements = Path(racine), remplacements or {}
+    dtypes = {c: str for c in _COLONNES_TEXTE}
+    entrees, sources = {}, {}
+    for nom in ENTREES:
+        if nom in remplacements:
+            entrees[nom], sources[nom] = remplacements[nom].copy(), "import"
+            continue
+        chemin = next((c for c, _ in _candidats(racine, nom, scenario, factices) if c.exists()), None)
+        if chemin is None:
+            raise FileNotFoundError(f"Entree '{nom}' introuvable (attendue : "
+                                    f"{ENTREES[nom]['source'].format(scenario=scenario)})")
         entrees[nom] = pd.read_csv(chemin, dtype=dtypes, encoding="utf-8")
+        sources[nom] = _relatif(chemin, racine)
+    entrees["_sources"] = sources
     return entrees
+
+
+def params_scenario(config: dict | None) -> dict:
+    """Traduit un JSON de scenario en parametres de M6. Formats acceptes :
+    - commun : {"coefficients": {"demande", "sites_fermes", ...}, "modules": {"module_6": {...}}}
+    - a plat : {"demande": 1.1, "sites_fermes": [...], "module_6": {...}} (ou "parametres": {...})
+    Le bloc propre au module l'emporte sur les coefficients communs."""
+    if not isinstance(config, dict):
+        return {}
+    blocs = [config, config.get("coefficients") or {}, config.get("parametres") or {},
+             config.get("module_6") or {}, (config.get("modules") or {}).get("module_6") or {}]
+    out = {}
+    for bloc in blocs:
+        for cle, val in bloc.items():
+            cible = ALIAS_SCENARIO.get(cle, cle)
+            if cible in PARAMS_DEFAUT and cible != "verbose":
+                out[cible] = val
+    return out
 
 
 def _valider(entrees: dict) -> None:
@@ -354,6 +426,7 @@ def run(entrees: dict, params: dict | None = None) -> dict:
         "nb_contraintes": nb_contr,
         "nb_periodes": len(prep["periodes"]),
         "parametres": {k: v for k, v in p.items() if k != "verbose"},
+        "sources": entrees.get("_sources", {}),
     }
     if status in ("INFEASIBLE", "ERROR"):
         return {"status": status, "resultats": {}, "kpi": [], "graphiques": {}, "meta": meta}
@@ -418,7 +491,7 @@ def run(entrees: dict, params: dict | None = None) -> dict:
 
 def ecrire_sorties(resultat: dict, racine=".", scenario: str = "base") -> Path:
     """Ecrit allocation.csv (lu par M7) dans outputs/<scenario>/module_6/."""
-    dossier = Path(racine) / "outputs" / scenario / "module_6_test"
+    dossier = Path(racine) / "outputs" / scenario / "module_6"
     dossier.mkdir(parents=True, exist_ok=True)
     resultat["resultats"]["allocation"].to_csv(dossier / "allocation.csv", index=False, encoding="utf-8")
     resultat["resultats"]["comparaison_kpi"].to_csv(dossier / "comparaison_kpi.csv", index=False, encoding="utf-8")
@@ -427,7 +500,9 @@ def ecrire_sorties(resultat: dict, racine=".", scenario: str = "base") -> Path:
 
 if __name__ == "__main__":
     racine = Path(__file__).resolve().parents[1]
-    res = run(charger_entrees(racine, factices=True), {})
+    entrees = charger_entrees(racine)
+    print("Sources :", entrees["_sources"])
+    res = run(entrees, {})
     print("Statut :", res["status"], "| temps :", res["meta"]["temps_resolution_s"], "s")
     print(res["resultats"]["comparaison_kpi"].to_string(index=False))
     if res["status"] == "OPTIMAL":

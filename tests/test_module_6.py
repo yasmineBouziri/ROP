@@ -8,7 +8,7 @@ import pytest
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE))
 
-from modules.module_6 import charger_entrees, run  # noqa: E402
+from modules.module_6 import charger_entrees, diagnostic_entrees, ecrire_sorties, params_scenario, run  # noqa: E402
 
 
 def petit_cas(stock_s1=100.0, stock_s2=0.0, ouvert_s1=1):
@@ -141,3 +141,48 @@ def test_scenarios_battent_la_base_sur_equite(entrees, nom, params, fs, fd):
     comp = res["resultats"]["comparaison_kpi"].set_index("kpi")
     assert comp.loc["satisfaction_min_village", "modele"] >= comp.loc["satisfaction_min_village", "base"] - 1e-6
     assert comp.loc["ecart_satisfaction_villages", "modele"] <= comp.loc["ecart_satisfaction_villages", "base"] + 1e-6
+
+# ---- 5. Integration avec les autres modules ----------------------------------
+def test_repli_sur_les_fichiers_factices(tmp_path):
+    """Sans sorties amont, chaque entree vient de data/module_6/factices (ou data/module_6)."""
+    e = charger_entrees(RACINE, scenario="scenario_inexistant_xyz")
+    for nom in ("priorites", "couts"):
+        assert e["_sources"][nom].startswith("data/module_6/")
+    assert all(nom in e for nom in ("demande", "stocks", "reseau", "affectation"))
+
+
+def test_sortie_amont_prioritaire(tmp_path):
+    """Une sortie reelle de M2 dans outputs/<scenario>/module_2/ est preferee au fichier factice."""
+    import shutil
+    racine = tmp_path
+    shutil.copytree(RACINE / "data" / "module_6", racine / "data" / "module_6")
+    (racine / "outputs" / "base" / "module_2").mkdir(parents=True)
+    dem = pd.read_csv(RACINE / "data" / "module_6" / "factices" / "demande.csv")
+    dem.to_csv(racine / "outputs" / "base" / "module_2" / "demande.csv", index=False)
+    e = charger_entrees(racine)
+    assert e["_sources"]["demande"] == "outputs/base/module_2/demande.csv"
+    assert e["_sources"]["stocks"] == "data/module_6/factices/stocks.csv"
+    etats = {d["nom"]: d["etat"] for d in diagnostic_entrees(racine)}
+    assert etats["demande"] == "ok" and etats["stocks"] == "secours"
+
+
+def test_params_scenario_formats():
+    commun = {"coefficients": {"demande": 1.1, "sites_fermes": ["S03"], "cout_transport": 1.3},
+              "modules": {"module_6": {"facteur_stock": 0.7}}}
+    assert params_scenario(commun) == {"facteur_demande": 1.1, "sites_fermes": ["S03"], "facteur_stock": 0.7}
+    plat = {"nom": "x", "demande": 0.9, "module_6": {"gamma": 0.05}}
+    assert params_scenario(plat) == {"facteur_demande": 0.9, "gamma": 0.05}
+
+
+def test_fichiers_scenarios_m6(entrees):
+    import json
+    for f in sorted((RACINE / "scenarios").glob("m6_*.json")):
+        res = run(entrees, params_scenario(json.loads(f.read_text(encoding="utf-8"))))
+        assert res["status"] == "OPTIMAL", f.name
+
+
+def test_ecrire_sorties_dans_module_6(entrees, tmp_path):
+    dossier = ecrire_sorties(run(entrees, {}), tmp_path, "base")
+    assert dossier == tmp_path / "outputs" / "base" / "module_6"
+    lu = pd.read_csv(dossier / "allocation.csv")
+    assert list(lu.columns) == ["site_id", "village_id", "produit_id", "periode", "quantite_kg"]

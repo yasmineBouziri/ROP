@@ -1,4 +1,4 @@
-                           Module M6 — Allocation équitable entre villages
+# Module M6 — Allocation équitable entre villages
 
 
 ## 1. Problème et objectif
@@ -13,20 +13,25 @@ Le module répartit le stock de façon **équitable** (le village le moins bien 
 
 ### Entrées (déclarées dans `ENTREES`)
 
-| Fichier                  | Producteur | Colonnes lues |
-| `demande.csv`            | M2         | `village_id, produit_id, periode, quantite_kg` |
-| `stocks.csv`             | M5         | `site_id, produit_id, periode, stock_debut_kg, entree_kg` |
-| `reseau.csv`             | M1         | `site_id, periode, ouvert` |
-| `affectation.csv`        | M1         | `village_id, site_principal, site_secours` |
-| `priorites.csv`          | M6         | `produit_id, poids` |
-| `couts_acheminement.csv` | M6         | `site_id, village_id, cout_kg` |
+| Entrée | Fichier lu (dans l'ordre de priorité) | Producteur | Colonnes lues |
+|---|---|---|---|
+| `demande` | `outputs/<scénario>/module_2/demande.csv` → `outputs/base/module_2/…` → `data/module_6/factices/demande.csv` | M2 | `village_id, produit_id, periode, quantite_kg` |
+| `stocks` | `outputs/<scénario>/module_5/stocks.csv` → `outputs/base/module_5/…` → `data/module_6/factices/stocks.csv` | M5 | `site_id, produit_id, periode, stock_debut_kg, entree_kg` |
+| `reseau` | `outputs/<scénario>/module_1/reseau.csv` → `outputs/base/module_1/…` → `data/module_6/factices/reseau.csv` | M1 | `site_id, periode, ouvert` |
+| `affectation` | `outputs/<scénario>/module_1/affectation.csv` → `outputs/base/module_1/…` → `data/module_6/factices/affectation.csv` | M1 | `village_id, site_principal, site_secours` |
+| `priorites` | `data/module_6/priorites.csv` | M6 | `produit_id, poids` |
+| `couts` | `data/module_6/couts_acheminement.csv` | M6 | `site_id, village_id, cout_kg` |
 
-Les fichiers propres à M6 sont dans `data/module_6/`. Les autres modules ne sont jamais modifiés.
+**Repli :** tant qu'un module amont n'a pas encore écrit sa sortie, M6 lit le fichier factice de
+`data/module_6/factices/` (mêmes colonnes, mêmes identifiants S01–S05, V01–V08, P01–P12).
+`diagnostic_entrees()` indique pour chaque entrée son état (`ok` ou `secours`) ; la page l'affiche
+dans le bloc « Dépendances » (orange = fichier factice). Les fichiers propres à M6 sont dans
+`data/module_6/`. Les autres modules ne sont jamais modifiés.
 
 ### Sortie
 
 | Fichier          | Colonnes                                                | Lu par |
-| `allocation.csv` | `site_id, village_id, produit_id, periode, quantite_kg` | M7 |
+| `outputs/<scénario>/module_6/allocation.csv` | `site_id, village_id, produit_id, periode, quantite_kg` | M7 |
 
 ### Paramètres modifiables par l'utilisateur
 
@@ -166,31 +171,50 @@ Chaque KPI est retourné sous la forme `{nom, valeur, unite, description}`, comm
 ## 6. Interface du module
 
 ```python
-ENTREES = {
-    "demande": {"source": "module_2/demande.csv",
-                "colonnes": ["village_id", "produit_id", "periode", "quantite_kg"]},
-    "stocks": {"source": "module_5/stocks.csv",
-               "colonnes": ["site_id", "produit_id", "periode", "stock_debut_kg", "entree_kg"]},
-    "reseau": {"source": "module_1/reseau.csv",
-               "colonnes": ["site_id", "periode", "ouvert"]},
-    "affectation": {"source": "module_1/affectation.csv",
-                    "colonnes": ["village_id", "site_principal", "site_secours"]},
-    "priorites": {"source": "data/module_6/priorites.csv",
-                  "colonnes": ["produit_id", "poids"]},
-    "couts": {"source": "data/module_6/couts_acheminement.csv",
-              "colonnes": ["site_id", "village_id", "cout_kg"]},
-}
+from modules import module_6 as m6
 
-def run(entrees: dict, params: dict) -> dict:
-    """Retourne {status, resultats, kpi, graphiques, meta}."""
+entrees = m6.charger_entrees(".", scenario="base")          # sorties amont, sinon fichiers factices
+params = m6.params_scenario(json_du_scenario)               # format commun → paramètres M6
+res = m6.run(entrees, params)                               # {status, resultats, kpi, graphiques, meta}
+m6.ecrire_sorties(res, ".", "base")                         # outputs/base/module_6/allocation.csv
 ```
 
-## 7. Scénarios prévus (comparés à la solution de base)
+- `ENTREES` : pour chaque entrée, `source` (sortie amont), `factice` (repli) et `colonnes`.
+- `PRODUCTEURS` : module producteur de chaque entrée (affiché par la page).
+- `charger_entrees(racine, scenario, factices=False, remplacements=None)` : `factices=True` force les
+  fichiers factices ; `remplacements` = DataFrames importés par l'utilisateur.
+- `meta["sources"]` : fichier réellement lu pour chaque entrée.
 
-| Scénario             | Paramètres modifiés |
-| Pénurie sévère       | `facteur_stock = 0.7` |
-| Panne d'un site      | `sites_fermes = ["S03"]` |
-| Hausse de la demande | `facteur_demande = 1.1` |
+En ligne de commande : `python -m modules.module_6` résout le scénario de base et écrit la sortie.
+
+## 7. Scénarios (comparés à la solution de base)
+
+Fichiers `scenarios/m6_*.json`, au format commun du projet
+(`nom, description, portee, coefficients, modules.module_6`) :
+
+| Fichier | Paramètres modifiés |
+|---|---|
+| `m6_penurie_severe.json` | `modules.module_6.facteur_stock = 0.7` |
+| `m6_panne_site.json` | `coefficients.sites_fermes = ["S03"]` |
+| `m6_hausse_demande.json` | `coefficients.demande = 1.1` |
+
+`params_scenario()` lit aussi les scénarios communs des autres modules : `coefficients.demande` →
+`facteur_demande`, `coefficients.sites_fermes` → `sites_fermes`. Si la demande vient déjà de
+`outputs/<même scénario>/module_2/`, la page ne réapplique pas le coefficient de demande (M2 l'a déjà fait).
+
+## 7 bis. Interface graphique et tests
+
+- Page : `ui/pages/06_module_06_allocation.py` (template commun du guide IHM) :
+  - choix du scénario, curseurs stock/demande, sites en panne, options avancées (γ, ε, z_min,
+    limite de transport), import de CSV ;
+  - « Résoudre » écrit `outputs/<scénario>/module_6/allocation.csv` (lu par M7) et ajoute une
+    ligne à l'historique ;
+  - KPI modèle vs base, graphiques (satisfaction par village, produit et mois, flux site → village),
+    tableaux filtrables, export, comparaison de scénarios ;
+  - « Enregistrer comme scénario » crée `scenarios/m6_<nom>.json`.
+- Lancer l'application : `streamlit run app.py`, puis « Module 6 ».
+- Tests : `python -m pytest tests/test_module_6.py tests/test_ui_module_6.py -v`
+  (le test d'interface est ignoré si les composants UI communs ne sont pas présents).
 
 ## 8. Limites et hypothèses
 
