@@ -276,10 +276,11 @@ def test_ui_08_coherence_selection_et_comparaison_scenarios(tmp_path, monkeypatc
 
     sel_sc = [s for s in at.selectbox if s.key == "m8_select_scenario"][0]
     sel_ref = [s for s in at.selectbox if s.key == "comp_ref_m8"][0]
-    # Cohérence exacte entre la liste de sélection (Section 1), la comparaison (Section 3) et scenarios/*.json
+    # Cohérence exacte entre la liste de sélection (Section 1), la comparaison (Section 3) et les scénarios M8
     ids_select = [opt.split(" — ", 1)[0] for opt in sel_sc.options]
     assert ids_select == list(sel_ref.options)
-    assert set(ids_select) == {p.stem for p in (ROOT_DIR / "scenarios").glob("*.json")}
+    monkeypatch.setattr(mod, "SCENARIOS_DIR", ROOT_DIR / "scenarios")
+    assert set(ids_select) == set(mod.charger_scenarios_enregistres_m8().keys())
     assert "budget_reduit_60pct" in ids_select
     assert "besoins_renforces_150pct" in ids_select
 
