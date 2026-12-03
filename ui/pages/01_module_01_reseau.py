@@ -305,7 +305,7 @@ def main() -> None:
         sc_actif = st.session_state.get(CLE_SCEN, nom_sc)
         params_actifs = dict(st.session_state.get(CLE_PARAMS, defaut))
         imports_actifs = _imports_actifs()
-        horodatage = pd.Timestamp.now().strftime("%d/%m/%Y %H:%M")
+        horodatage = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
         try:
             with st.spinner("Résolution avec Gurobi…"):
                 entrees = charger_entrees(m1.ENTREES, sc_actif, imports_actifs)
@@ -318,14 +318,17 @@ def main() -> None:
                 "res": res,
                 "heure": horodatage,
             }
+            k_map = {x["nom"]: x["valeur"] for x in res.get("kpi", [])}
+            nb_sites = k_map.get("nb_sites_ouverts")
             st.session_state.setdefault("historique", []).append(
                 {
-                    "module": "M1",
+                    "horodatage": horodatage,
+                    "module": "M1 Réseau",
                     "scenario": sc_actif,
                     "statut": res["status"],
-                    "heure": horodatage,
                     "objectif": res["meta"].get("objectif"),
                     "temps_s": res["meta"].get("temps_resolution_s"),
+                    "resume": f"{nb_sites} dépôt(s)" if nb_sites is not None else "—",
                 }
             )
         except Exception as err:  # données invalides : message lisible plutôt qu'une trace
