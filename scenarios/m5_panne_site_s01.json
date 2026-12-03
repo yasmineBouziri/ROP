@@ -1,0 +1,17 @@
+{
+  "nom": "m5_panne_site_s01",
+  "description": "Entrepôt central S01 indisponible toute l'année : ses villages passent sur leur site de secours.",
+  "portee": "module_5",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": [
+      "S01"
+    ]
+  },
+  "modules": {
+    "module_5": {}
+  }
+}

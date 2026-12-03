@@ -1,0 +1,17 @@
+{
+  "nom": "m5_duree_vie_reduite",
+  "description": "Durée de conservation des produits divisée par deux.",
+  "portee": "module_5",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_5": {
+      "facteur_duree_vie": 0.5
+    }
+  }
+}
