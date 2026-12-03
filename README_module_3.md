@@ -13,7 +13,7 @@ python scripts/generer_donnees_m3.py          # (re)crée les données par défa
 python -m modules.module_3                    # scénario de base -> outputs/base/module_3/
 python -m modules.module_3 --scenario test --params '{"prix_denrees": 1.2}'
 python -m pytest tests/test_module_3.py -v
-streamlit run ui/pages/3_Menus.py             # page IHM seule
+streamlit run app.py                          # application, puis onglet « M3 Menus »
 ```
 
 Depuis Python (intégration) :

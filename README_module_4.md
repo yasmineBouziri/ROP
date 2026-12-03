@@ -14,7 +14,7 @@ python scripts/generer_donnees_m4.py          # après M3 : données + fichiers 
 python -m modules.module_4                    # scénario de base -> outputs/base/module_4/
 python -m modules.module_4 --params '{"budget": 0.95}'
 python -m pytest tests/test_module_4.py -v
-streamlit run ui/pages/4_Achats.py
+streamlit run app.py                          # application, puis onglet « M4 Achats »
 ```
 
 ```python
