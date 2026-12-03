@@ -1,0 +1,17 @@
+{
+  "nom": "m6_penurie_severe",
+  "description": "Penurie severe : les stocks disponibles dans les sites sont reduits de 30 %.",
+  "portee": "module_6",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_6": {
+      "facteur_stock": 0.7
+    }
+  }
+}

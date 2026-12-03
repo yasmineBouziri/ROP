@@ -1,0 +1,15 @@
+{
+  "nom": "m6_hausse_demande",
+  "description": "Hausse de la demande : la demande de tous les villages augmente de 10 %.",
+  "portee": "module_6",
+  "coefficients": {
+    "demande": 1.1,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_6": {}
+  }
+}

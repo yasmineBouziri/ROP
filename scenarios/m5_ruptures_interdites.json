@@ -1,0 +1,17 @@
+{
+  "nom": "m5_ruptures_interdites",
+  "description": "Toute la demande doit être servie (aucune rupture) : cas souvent infaisable, montre l'IIS.",
+  "portee": "module_5",
+  "coefficients": {
+    "demande": 1.0,
+    "cout_transport": 1.0,
+    "prix_denrees": 1.0,
+    "budget": 1.0,
+    "sites_fermes": []
+  },
+  "modules": {
+    "module_5": {
+      "rupture_autorisee": false
+    }
+  }
+}
