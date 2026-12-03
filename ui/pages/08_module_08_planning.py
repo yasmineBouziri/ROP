@@ -1899,16 +1899,22 @@ def afficher_page_module_8() -> None:
             sauvegarder_sorties_m8(sc_actif, res["resultats"])
             historique = list(st.session_state.get("historique", []))
             k = _kpi_map(res.get("kpi", []))
+            couv_v = k.get("taux_couverture_besoins", {}).get("valeur")
+            cout_mo_v = k.get("cout_main_oeuvre", {}).get("valeur")
+            gain_inv_v = k.get("gain_estime_investissements", {}).get("valeur")
             historique.append(
                 {
                     "horodatage": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "module": "M8",
+                    "module": "M8 Planning",
                     "scenario": sc_actif,
                     "statut": res.get("status", "—"),
-                    "couverture_%": k.get("taux_couverture_besoins", {}).get("valeur"),
-                    "cout_mo_dt": k.get("cout_main_oeuvre", {}).get("valeur"),
-                    "gain_inv_dt": k.get("gain_estime_investissements", {}).get("valeur"),
+                    "objectif": cout_mo_v,
                     "temps_s": res.get("meta", {}).get("temps_resolution_s"),
+                    "resume": (
+                        f"Couv. {couv_v} % · Gain inv. {gain_inv_v} DT"
+                        if couv_v is not None and gain_inv_v is not None
+                        else "—"
+                    ),
                 }
             )
             st.session_state["historique"] = historique
