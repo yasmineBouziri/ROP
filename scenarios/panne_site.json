@@ -1,0 +1,12 @@
+{
+  "nom": "panne_site",
+  "description": "Panne d'un site : le site S03 (Sfax) est ferme sur toutes les periodes.",
+  "cout_transport": 1.0,
+  "demande": 1.0,
+  "prix_denrees": 1.0,
+  "budget": 1.0,
+  "sites_fermes": [
+    "S03"
+  ],
+  "module_6": {}
+}
