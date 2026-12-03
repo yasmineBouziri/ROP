@@ -1,0 +1,13 @@
+kpi,unite,optimise,base
+cout_total,DT,341640.0,429647.0
+cout_transport,DT,131597.0,229490.0
+cout_fonctionnement,DT,157600.0,124200.0
+cout_amortissement,DT,29667.0,16200.0
+investissement,DT,155000.0,81000.0
+nb_sites_ouverts,sites,3.0,1.0
+distance_moyenne,km,92.4,173.8
+taux_utilisation,%,58.9,58.4
+cout_non_servi,DT,22776.0,59757.0
+demande_non_servie,kg,11388.0,29878.0
+villages_avec_secours,%,100.0,0.0
+gain_vs_base,%,20.5,

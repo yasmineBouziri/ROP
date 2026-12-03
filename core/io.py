@@ -22,7 +22,7 @@ class ErreurEntree(ValueError):
     """Fichier absent ou colonnes manquantes."""
 
 
-def resoudre_chemin(source: str, scenario: str = "base") -> Path:
+def resoudre_chemin(source: str, scenario: str = "base1") -> Path:
     if source.startswith("outputs/"):
         return OUTPUTS_DIR / scenario / source[len("outputs/"):]
     return PROJECT_ROOT / source
@@ -39,7 +39,7 @@ def lire_csv(chemin: Path | str, colonnes: list[str] | None = None, nom: str = "
     return df
 
 
-def charger_entrees(entrees_declarees: dict, scenario: str = "base",
+def charger_entrees(entrees_declarees: dict, scenario: str = "base1",
                     fichiers_importes: dict | None = None) -> dict:
     """Charge chaque entrée déclarée et ne garde que les colonnes déclarées.
 
@@ -71,7 +71,7 @@ def charger_entrees(entrees_declarees: dict, scenario: str = "base",
     return resultat
 
 
-def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base") -> list[Path]:
+def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base1") -> list[Path]:
     """Écrit chaque DataFrame de ``resultats`` dans outputs/<scenario>/module_X/<nom>.csv."""
     dossier = get_module_output_dir(scenario, module_id)
     dossier.mkdir(parents=True, exist_ok=True)
@@ -84,7 +84,7 @@ def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base")
     return chemins
 
 
-def etat_entrees(entrees_declarees: dict, scenario: str = "base") -> list[dict]:
+def etat_entrees(entrees_declarees: dict, scenario: str = "base1") -> list[dict]:
     """État de chaque entrée sans la lire (bloc « Dépendances » de l'IHM).
 
     ``etat`` vaut ``ok`` (fichier principal présent), ``secours`` (fichier

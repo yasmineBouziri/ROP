@@ -8,7 +8,7 @@ Modèle complet : README_module_1.md. Interface commune :
     run(entrees, params) -> dict {status, resultats, kpi, graphiques, meta}
 
 Exécution en ligne de commande :
-    python -m modules.module_1 --scenario base
+    python -m modules.module_1 --scenario base1
 """
 
 from __future__ import annotations
@@ -447,7 +447,7 @@ def main(argv=None) -> int:
     from core.scenarios import charger_scenario, params_module
 
     ap = argparse.ArgumentParser(description="M1 — Réseau logistique")
-    ap.add_argument("--scenario", default="base")
+    ap.add_argument("--scenario", default="base1")
     args = ap.parse_args(argv)
     sc = charger_scenario(args.scenario)
     entrees = charger_entrees(ENTREES, args.scenario)

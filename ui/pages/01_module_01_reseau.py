@@ -88,14 +88,14 @@ def _style_comparaison(df: pd.DataFrame, ref_nom: str | None):
 
 def main() -> None:
     defaut = m1.params_defaut()
-    scenarios = lister_scenarios(NUM) or ["base"]
+    scenarios = lister_scenarios(NUM) or ["base1"]
     sites_ids = (
         list(pd.read_csv(MASTER_FILES["sites"])["site_id"])
         if MASTER_FILES["sites"].exists()
         else []
     )
 
-    idx_base = scenarios.index("base") if "base" in scenarios else 0
+    idx_base = scenarios.index("base1") if "base1" in scenarios else 0
     if st.session_state.get(CLE_SCEN) not in scenarios:
         st.session_state[CLE_SCEN] = scenarios[idx_base]
     nom_sc = st.session_state[CLE_SCEN]
@@ -122,7 +122,7 @@ def main() -> None:
         sc_choisi = c_sc.selectbox(
             "Scénario",
             scenarios,
-            format_func=lambda s: "Scénario de référence" if s == "base" else s,
+            format_func=lambda s: "Scénario de référence" if s == "base1" else s,
             key=CLE_SCEN,
         )
         sc = charger_scenario(sc_choisi)
@@ -585,7 +585,7 @@ def main() -> None:
             ref = c_ref.selectbox(
                 "Référence",
                 scenarios,
-                index=scenarios.index("base") if "base" in scenarios else 0,
+                index=scenarios.index("base1") if "base1" in scenarios else 0,
                 key="m1_comp_ref",
             )
             autres = c_autres.multiselect(

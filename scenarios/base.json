@@ -1,6 +1,0 @@
-{
-  "nom": "base",
-  "description": "Scénario de référence : données par défaut, aucun coefficient modifié.",
-  "coefficients": {"demande": 1.0, "cout_transport": 1.0, "prix_denrees": 1.0, "budget": 1.0, "sites_fermes": []},
-  "modules": {}
-}
