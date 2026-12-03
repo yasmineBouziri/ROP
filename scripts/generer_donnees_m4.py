@@ -49,13 +49,21 @@ for i, v in enumerate(VILLAGES):
         for p, q in besoin.items():
             if q > 0:
                 rows.append((v, p, t, round(q, 2)))
-pd.DataFrame(rows, columns=["village_id", "produit_id", "periode", "quantite_kg"]).to_csv(
-    FAC / "demande.csv", index=False, encoding="utf-8")
+demande = pd.DataFrame(rows, columns=["village_id", "produit_id", "periode", "quantite_kg"])
+# Si M2 a déjà produit sa demande (calculée à partir de menus.csv de M3), le fichier factice en est la copie :
+# les tests et la démo sans M2 donnent alors les mêmes résultats que la chaîne réelle M3 -> M2 -> M4.
+DEMANDE_M2 = RACINE / "outputs" / "base" / "module_2" / "demande.csv"
+if DEMANDE_M2.exists():
+    demande = pd.read_csv(DEMANDE_M2)[["village_id", "produit_id", "periode", "quantite_kg"]]
+demande.to_csv(FAC / "demande.csv", index=False, encoding="utf-8")
 
 aff = {"V01": ("S01", "S03"), "V02": ("S02", "S01"), "V03": ("S03", "S01"), "V04": ("S01", "S03"),
        "V05": ("S01", "S02"), "V06": ("S01", "S03"), "V07": ("S02", "S03"), "V08": ("S03", "S01")}
-pd.DataFrame([(v, s, s2) for v, (s, s2) in aff.items()],
-             columns=["village_id", "site_principal", "site_secours"]).to_csv(FAC / "affectation.csv", index=False, encoding="utf-8")
+affectation = pd.DataFrame([(v, s) for v, (s, _) in aff.items()], columns=["village_id", "site_principal"])
+AFFECTATION_M1 = RACINE / "outputs" / "base" / "module_1" / "affectation.csv"
+if AFFECTATION_M1.exists():
+    affectation = pd.read_csv(AFFECTATION_M1)[["village_id", "site_principal"]]
+affectation.to_csv(FAC / "affectation.csv", index=False, encoding="utf-8")
 
 # ---------------------------------------------------------------- fournisseurs
 # Deux logiques s'opposent : des fournisseurs locaux moins chers « au catalogue » mais limités en capacité,
@@ -130,10 +138,9 @@ DONS = [("P01", 2, 100), ("P01", 3, 150), ("P03", 3, 150), ("P04", 3, 40), ("P05
 pd.DataFrame(DONS, columns=["produit_id", "periode", "quantite_kg"]).to_csv(M4 / "dons.csv", index=False, encoding="utf-8")
 
 # ---------------------------------------------------------------- budget mensuel
-# Hypothèse : budget prévisionnel = 46 800 DT x facteur saisonnier de la demande, soit environ 7 à 8 % au-dessus du
-# coût optimal de chaque mois : un fournisseur indisponible reste finançable, une inflation de 10 % le rend
-# insuffisant (cas infaisable).
-pd.DataFrame({"periode": list(SAISON), "budget_dt": [round(46_800 * f, -1) for f in SAISON.values()]}).to_csv(
-    M4 / "budget.csv", index=False, encoding="utf-8")
+# Hypothèse : budget prévisionnel de chaque mois ≈ 8 % au-dessus du coût optimal calculé sur la demande de M2
+# (chaîne réelle M3 -> M2 -> M4). Un fournisseur indisponible reste finançable ; une inflation de 10 % ne l'est plus.
+BUDGET = [33400, 31100, 34900, 32400, 33900, 33400, 33900, 33900, 32800, 33400, 31400, 32700]
+pd.DataFrame({"periode": range(1, 13), "budget_dt": BUDGET}).to_csv(M4 / "budget.csv", index=False, encoding="utf-8")
 
 print("Données M4 écrites dans", M4)

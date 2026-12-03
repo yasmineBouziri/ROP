@@ -8,6 +8,13 @@ import pytest
 from modules import module_4 as m4
 
 RACINE = Path(__file__).resolve().parents[1]
+# Les tests sur données par défaut lisent les fichiers factices de M4, pas outputs/ : leur résultat ne change pas
+# quand un autre module relance sa résolution.
+FACTICE = {nom: str(RACINE / "data/module_4/factice" / f"{nom}.csv") for nom in ("demande", "affectation", "menus")}
+
+
+def entrees_par_defaut():
+    return m4.charger_entrees(RACINE, remplacements=FACTICE)
 
 
 def petit_cas(budget=10_000):
@@ -62,7 +69,7 @@ def test_cas_infaisable_budget():
 
 def test_donnees_par_defaut_contrat_et_temps():
     t0 = time.time()
-    r = m4.run(m4.charger_entrees(RACINE), {})
+    r = m4.run(entrees_par_defaut(), {})
     assert time.time() - t0 < 60
     assert r["status"] == "OPTIMAL"
     a = r["resultats"]["achats"]
@@ -78,6 +85,6 @@ def test_donnees_par_defaut_contrat_et_temps():
 
 
 def test_fournisseur_exclu():
-    r = m4.run(m4.charger_entrees(RACINE), {"fournisseurs_exclus": ["F01"]})
+    r = m4.run(entrees_par_defaut(), {"fournisseurs_exclus": ["F01"]})
     assert r["status"] == "OPTIMAL"
     assert "F01" not in set(r["resultats"]["achats"]["fournisseur_id"])
