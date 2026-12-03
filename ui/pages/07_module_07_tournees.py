@@ -267,14 +267,17 @@ def main() -> None:
         st.session_state["m7_resultat"] = sortie
         st.session_state["m7_scenario_execute"] = scen_nom
         st.session_state["m7_dossier_sortie"] = str(dossier_sortie) if dossier_sortie else None
+        k_map = {k["nom"]: k["valeur"] for k in sortie.get("kpi", [])}
+        nb_t = k_map.get("nb_tournees")
         st.session_state.setdefault("historique", []).append(
             {
+                "horodatage": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
                 "module": "M7 Tournées",
                 "scenario": scen_nom,
                 "statut": sortie.get("status", "INCONNU"),
-                "heure": pd.Timestamp.now().strftime("%d/%m/%Y %H:%M"),
                 "objectif": sortie.get("meta", {}).get("objectif"),
                 "temps_s": sortie.get("meta", {}).get("temps_resolution_s"),
+                "resume": f"{int(nb_t)} tournée(s)" if nb_t is not None else "—",
             }
         )
         st.rerun()
@@ -298,6 +301,11 @@ def main() -> None:
         statut = sortie.get("status", "INCONNU")
         meta = sortie.get("meta", {})
         scen_exec = st.session_state.get("m7_scenario_execute", scenarios_dispo[0])
+        if scen_exec != scen_courant:
+            afficher_avertissement(
+                f"Résultats affichés : scénario « {scen_exec} ». "
+                f"Cliquez sur « Résoudre » pour calculer « {scen_courant} »."
+            )
         if statut == "OPTIMAL":
             afficher_succes(
                 f"Résolution optimale sur {meta.get('periodes_resolues', 0)}/12 périodes "
