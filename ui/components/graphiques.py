@@ -99,7 +99,7 @@ def _fig_gantt(df: pd.DataFrame):
     return None
 
 
-def carte_reseau(data: dict, hauteur: int = 420) -> None:
+def carte_reseau(data: dict, hauteur: int = 420, cle: str | None = None) -> None:
     """Affiche une carte Folium générique (nœuds et liens optionnels)."""
     if not isinstance(data, dict) or not data.get("noeuds"):
         afficher_donnees_indisponibles("Aucune coordonnée géographique à afficher sur la carte.")
@@ -114,13 +114,17 @@ def carte_reseau(data: dict, hauteur: int = 420) -> None:
 
     for lien in data.get("liens", []):
         principal = lien.get("role") == "principal"
+        tooltip_txt = (
+            lien.get("tooltip")
+            or f"{lien.get('village_id', '')} ← {lien.get('site_id', '')} ({lien.get('role', '')})"
+        )
         folium.PolyLine(
-            [(lien["lat_s"], lien["lon_s"]), (lien["lat_v"], lien["lon_v"])],
+            [(float(lien["lat_s"]), float(lien["lon_s"])), (float(lien["lat_v"]), float(lien["lon_v"]))],
             color=C["bleu"] if principal else C["jaune"],
             weight=3.5 if principal else 2,
             dash_array=None if principal else "6 6",
             opacity=0.9,
-            tooltip=f"{lien.get('village_id', '')} ← {lien.get('site_id', '')} ({lien.get('role', '')})",
+            tooltip=tooltip_txt,
         ).add_to(carte)
 
     for noeud in noeuds:
@@ -144,7 +148,7 @@ def carte_reseau(data: dict, hauteur: int = 420) -> None:
                 icon=folium.Icon(color="darkblue", icon="home", prefix="fa"),
             ).add_to(carte)
 
-    st_folium(carte, height=hauteur, use_container_width=True, returned_objects=[])
+    st_folium(carte, height=hauteur, use_container_width=True, returned_objects=[], key=cle)
 
 
 def afficher_graphique(nom: str, graphique: dict | None, hauteur: int = 380) -> None:
@@ -161,7 +165,7 @@ def afficher_graphique(nom: str, graphique: dict | None, hauteur: int = 380) -> 
     data = graphique.get("data")
 
     if type_g == "map":
-        carte_reseau(data, hauteur=hauteur)
+        carte_reseau(data, hauteur=hauteur, cle=f"carte_{nom}")
         return
 
     df = data if isinstance(data, pd.DataFrame) else pd.DataFrame(data or [])

@@ -12,7 +12,7 @@ from gurobipy import GRB
 from config.settings import MASTER_FILES, get_module_data_dir, get_module_output_dir
 
 ENTREES = {
-    "allocation": {"fichier": get_module_output_dir("base7", 6) / "allocation.csv",
+    "allocation": {"fichier": get_module_output_dir("base", 6) / "allocation.csv",
                    "secours": get_module_data_dir(7) / "allocation_secours.csv",
                    "colonnes": ["site_id", "village_id", "periode", "quantite_kg"]},
     "distances":  {"fichier": MASTER_FILES["distances"],
@@ -29,7 +29,7 @@ ENTREES = {
 }
 
 
-def resoudre_chemin_entree(nom: str, spec: dict, scenario: str = "base7") -> tuple[Path, str]:
+def resoudre_chemin_entree(nom: str, spec: dict, scenario: str = "base") -> tuple[Path, str]:
     """Retourne (chemin, etat) avec gestion du fichier de secours pour allocation."""
     if nom == "allocation":
         candidats = [get_module_output_dir(scenario, 6) / "allocation.csv"]
@@ -52,20 +52,26 @@ def resoudre_chemin_entree(nom: str, spec: dict, scenario: str = "base7") -> tup
     return principal, "manquant"
 
 
-def charger_entrees(scenario: str = "base7") -> dict[str, pd.DataFrame]:
+def charger_entrees(scenario: str = "base") -> dict[str, pd.DataFrame]:
     """Charge les entrées déclarées dans ENTREES avec repli sur les fichiers de secours."""
     entrees = {}
     for nom, spec in ENTREES.items():
-        chemin, _ = resoudre_chemin_entree(nom, spec, scenario=scenario)
-        entrees[nom] = pd.read_csv(chemin)[spec["colonnes"]].copy()
+        chemin, etat = resoudre_chemin_entree(nom, spec, scenario=scenario)
+        df = pd.read_csv(chemin)[spec["colonnes"]].copy()
+        if nom == "allocation" and etat == "ok":
+            df.attrs["mensuelle"] = True
+        entrees[nom] = df
     return entrees
 
 
-def preparer(entrees, periode, site="S01"):
+def preparer(entrees, periode, site="S01", frequence_livraisons: float = 7.0):
     """Transforme les tableaux en dictionnaires pour le modèle Gurobi."""
     alloc = entrees["allocation"]
+    est_mensuelle = bool(getattr(alloc, "attrs", {}).get("mensuelle", False))
     alloc = alloc[(alloc["periode"] == periode) & (alloc["site_id"] == site)]
     d = alloc.groupby("village_id")["quantite_kg"].sum().to_dict()
+    if est_mensuelle and frequence_livraisons > 1:
+        d = {v: round(q / float(frequence_livraisons), 3) for v, q in d.items()}
     veh = entrees["vehicules"]
     veh = veh[veh["site_id"] == site].set_index("vehicule_id")
     villages = sorted(d)
@@ -100,6 +106,8 @@ def appliquer_scenario(entrees, scenario):
         sc.get("vehicules_indisponibles", coefs.get("vehicules_indisponibles", [])),
     )
     e["allocation"]["quantite_kg"] *= float(demande)
+    if "allocation" in entrees:
+        e["allocation"].attrs["mensuelle"] = bool(getattr(entrees["allocation"], "attrs", {}).get("mensuelle", False))
     e["vehicules"]["cout_km"] *= float(cout_transport)
     e["vehicules"] = e["vehicules"][~e["vehicules"]["vehicule_id"].isin(panne or [])]
     return e
@@ -237,10 +245,11 @@ def run(entrees, params=None):
     """Interface commune : résout toutes les périodes et retourne le format du Cadrage."""
     params = params or {}
     site = params.get("site", "S01")
+    freq = float(params.get("frequence_livraisons", 7.0))
     periodes = params.get("periodes") or sorted(entrees["allocation"]["periode"].unique())
     tournees, resume, couts, comparaison, statuts, temps = [], [], [], [], [], 0.0
     for per in periodes:
-        res = resoudre(preparer(entrees, per, site), params)
+        res = resoudre(preparer(entrees, per, site, frequence_livraisons=freq), params)
         statuts.append(res["status"])
         temps += res["temps_s"]
         tournees += res["tournees"]

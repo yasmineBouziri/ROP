@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from config.settings import SCENARIOS_DIR, get_module_output_dir
+from config.settings import MASTER_FILES, SCENARIOS_DIR, get_module_output_dir
 from modules.module_7 import (
     ENTREES,
     appliquer_scenario,
@@ -35,7 +35,7 @@ from ui.components.zone_export import zone_export
 def _lister_scenarios() -> list[str]:
     """Retourne les scénarios compatibles avec M7 (portée commune ou module_7)."""
     if not SCENARIOS_DIR.exists():
-        return ["base7"]
+        return ["base"]
     noms = []
     for p in sorted(SCENARIOS_DIR.glob("*.json")):
         try:
@@ -47,11 +47,11 @@ def _lister_scenarios() -> list[str]:
         portee = str(brut.get("portee", "commun"))
         if portee in ("commun", "module_7", "m7") or "module_7" in brut.get("modules", {}):
             noms.append(p.stem)
-    for ref in ("base", "base7"):
+    for ref in ("base7", "base"):
         if ref in noms:
             noms.remove(ref)
             noms.insert(0, ref)
-    return noms or ["base7"]
+    return noms or ["base"]
 
 
 def _charger_json_scenario(nom: str) -> dict:
@@ -64,7 +64,7 @@ def _charger_json_scenario(nom: str) -> dict:
     return {}
 
 
-def _charger_entrees_defaut(scenario: str = "base7") -> tuple[dict[str, pd.DataFrame], list[dict]]:
+def _charger_entrees_defaut(scenario: str = "base") -> tuple[dict[str, pd.DataFrame], list[dict]]:
     """Charge les entrées M7 (avec repli sur le fichier de secours et les imports CSV)."""
     entrees: dict[str, pd.DataFrame] = {}
     deps: list[dict] = []
@@ -80,7 +80,10 @@ def _charger_entrees_defaut(scenario: str = "base7") -> tuple[dict[str, pd.DataF
                         {"nom": nom, "etat": "manquant", "chemin": f"Colonnes manquantes : {manquantes}"}
                     )
                 else:
-                    entrees[nom] = df[spec["colonnes"]].copy()
+                    df_ok = df[spec["colonnes"]].copy()
+                    if nom == "allocation" and etat == "ok":
+                        df_ok.attrs["mensuelle"] = True
+                    entrees[nom] = df_ok
                     deps.append({"nom": nom, "etat": "ok", "chemin": "Fichier importé"})
             except Exception as exc:
                 deps.append({"nom": nom, "etat": "manquant", "chemin": f"Erreur lecture : {exc}"})
@@ -96,7 +99,10 @@ def _charger_entrees_defaut(scenario: str = "base7") -> tuple[dict[str, pd.DataF
                         {"nom": nom, "etat": "manquant", "chemin": f"Colonnes manquantes : {manquantes}"}
                     )
                 else:
-                    entrees[nom] = df[spec["colonnes"]].copy()
+                    df_ok = df[spec["colonnes"]].copy()
+                    if nom == "allocation" and etat == "ok":
+                        df_ok.attrs["mensuelle"] = True
+                    entrees[nom] = df_ok
                     deps.append(
                         {
                             "nom": nom,
@@ -125,7 +131,12 @@ def _sauvegarder_sorties_m7(scenario: str, resultats: dict[str, pd.DataFrame]) -
     return dossier
 
 
-def _construire_donnees_carte(df_carte: pd.DataFrame, periode: int) -> dict:
+def _construire_donnees_carte(
+    df_carte: pd.DataFrame,
+    periode: int,
+    df_tournees: pd.DataFrame | None = None,
+) -> dict:
+    """Construit nœuds (dépôt + villages) et liaisons (aller, étapes, retour) d'une période."""
     if df_carte is None or df_carte.empty:
         return {}
     prefixe = f"T{periode:02d}_"
@@ -145,20 +156,89 @@ def _construire_donnees_carte(df_carte: pd.DataFrame, periode: int) -> dict:
         for r in villages_uniques.itertuples()
     ]
 
+    # Détermine le dépôt associé à chaque tournée et ses coordonnées depuis sites_candidats.csv
+    sites_par_tournee: dict[str, str] = {}
+    if isinstance(df_tournees, pd.DataFrame) and not df_tournees.empty and "site_id" in df_tournees.columns:
+        sites_par_tournee = (
+            df_tournees.drop_duplicates("tournee_id")
+            .set_index("tournee_id")["site_id"]
+            .astype(str)
+            .to_dict()
+        )
+    sites_coords: dict[str, dict] = {}
+    if MASTER_FILES["sites"].exists():
+        df_sites = pd.read_csv(MASTER_FILES["sites"])
+        for row in df_sites.itertuples():
+            sites_coords[str(row.site_id)] = {
+                "id": str(row.site_id),
+                "nom": str(getattr(row, "nom", row.site_id)),
+                "lat": float(row.lat),
+                "lon": float(row.lon),
+                "niveau": int(getattr(row, "niveau", 1) or 1),
+            }
+
+    depots_ajoutes: set[str] = set()
     liens = []
-    for _, grp in sub.groupby("tournee_id"):
+    for tid, grp in sub.groupby("tournee_id"):
         grp = grp.sort_values("ordre").reset_index(drop=True)
+        sid = sites_par_tournee.get(str(tid), "S01")
+        depot = sites_coords.get(sid)
+        if depot is not None and sid not in depots_ajoutes:
+            noeuds.append(
+                {
+                    "id": depot["id"],
+                    "nom": depot["nom"],
+                    "lat": depot["lat"],
+                    "lon": depot["lon"],
+                    "type": "site",
+                    "ouvert": True,
+                    "niveau": depot["niveau"],
+                }
+            )
+            depots_ajoutes.add(sid)
+
+        if depot is not None and not grp.empty:
+            premier = grp.iloc[0]
+            liens.append(
+                {
+                    "site_id": sid,
+                    "village_id": premier["village_id"],
+                    "role": "principal",
+                    "lat_s": depot["lat"],
+                    "lon_s": depot["lon"],
+                    "lat_v": float(premier["lat"]),
+                    "lon_v": float(premier["lon"]),
+                    "tooltip": f"{tid} ({premier['vehicule_id']}) : {sid} → {premier['village_id']}",
+                }
+            )
+
         for idx in range(len(grp) - 1):
             a, b = grp.iloc[idx], grp.iloc[idx + 1]
             liens.append(
                 {
-                    "site_id": a["vehicule_id"],
+                    "site_id": a["village_id"],
                     "village_id": b["village_id"],
                     "role": "principal",
                     "lat_s": float(a["lat"]),
                     "lon_s": float(a["lon"]),
                     "lat_v": float(b["lat"]),
                     "lon_v": float(b["lon"]),
+                    "tooltip": f"{tid} ({a['vehicule_id']}) : {a['village_id']} → {b['village_id']}",
+                }
+            )
+
+        if depot is not None and not grp.empty:
+            dernier = grp.iloc[-1]
+            liens.append(
+                {
+                    "site_id": dernier["village_id"],
+                    "village_id": sid,
+                    "role": "retour",
+                    "lat_s": float(dernier["lat"]),
+                    "lon_s": float(dernier["lon"]),
+                    "lat_v": depot["lat"],
+                    "lon_v": depot["lon"],
+                    "tooltip": f"{tid} ({dernier['vehicule_id']}) : {dernier['village_id']} → {sid} (retour)",
                 }
             )
     return {"noeuds": noeuds, "liens": liens}
@@ -184,7 +264,7 @@ def main() -> None:
             key="m7_scen_actif",
         )
         c2.checkbox(
-            "Activer les contraintes horaires (fenêtres + retour ≤ 19h)",
+            "Activer les contraintes horaires (fenêtres + retour ≤ 20h)",
             value=True,
             key="m7_avec_temps",
         )
@@ -362,8 +442,38 @@ def main() -> None:
             sous_titre("Carte des tournées par période", "map")
             df_carte = graphiques.get("carte_tournees", {}).get("data")
             per_sel = st.selectbox("Période à visualiser sur la carte", list(range(1, 13)), index=0, key="m7_per_carte")
-            donnees_carte = _construire_donnees_carte(df_carte, per_sel)
-            carte_reseau(donnees_carte, hauteur=380)
+            donnees_carte = _construire_donnees_carte(
+                df_carte, per_sel, df_tournees=resultats.get("tournees")
+            )
+            carte_reseau(
+                donnees_carte,
+                hauteur=380,
+                cle=f"m7_carte_{scen_exec}_{per_sel}_{len(donnees_carte.get('liens', []))}",
+            )
+            df_t_all = resultats.get("tournees")
+            if isinstance(df_t_all, pd.DataFrame) and not df_t_all.empty:
+                sub_t = df_t_all[df_t_all["tournee_id"].astype(str).str.startswith(f"T{per_sel:02d}_")]
+                if not sub_t.empty:
+                    itineraires = []
+                    for tid, grp_t in sub_t.sort_values(["tournee_id", "ordre"]).groupby("tournee_id"):
+                        sid = str(grp_t["site_id"].iloc[0])
+                        veh = str(grp_t["vehicule_id"].iloc[0])
+                        etapes_txt = " → ".join(
+                            f"{r.village_id} ({int(r.heure_arrivee):02d}h{int(round((r.heure_arrivee % 1) * 60)):02d})"
+                            for r in grp_t.itertuples()
+                        )
+                        itineraires.append(
+                            {
+                                "Tournée": tid,
+                                "Véhicule": veh,
+                                "Nb arrêts": len(grp_t),
+                                "Itinéraire complet": f"{sid} → {etapes_txt} → {sid}",
+                            }
+                        )
+                    afficher_tableau(
+                        pd.DataFrame(itineraires),
+                        titre=f"Itinéraires ordonnés — Période {per_sel}",
+                    )
 
         st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
         with carte_contenu("tab_m7"):

@@ -52,7 +52,7 @@ def test_cas_infaisable():
 
 
 def charger_reel():
-    return charger_entrees("base7")
+    return charger_entrees("base")
 
 
 def test_contrat_et_contraintes_sur_donnees_par_defaut():

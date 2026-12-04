@@ -38,7 +38,7 @@ from modules.module_8 import (
     run as executer_modele_m8,
 )
 
-SCENARIO_DEFAUT_M8 = "base8"
+SCENARIO_DEFAUT_M8 = "base"
 from ui.components import (
     afficher_avertissement,
     afficher_donnees_indisponibles,
@@ -474,6 +474,8 @@ def catalogue_scenarios_m8(
         mods: dict[str, Any] = {}
         if isinstance(contenu.get("params"), dict):
             mods.update(contenu["params"])
+        if isinstance(contenu.get("modules", {}).get("module_8"), dict):
+            mods.update(contenu["modules"]["module_8"])
         if isinstance(contenu.get("modifications"), dict):
             mods.update(contenu["modifications"])
         return {

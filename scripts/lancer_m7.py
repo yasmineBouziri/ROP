@@ -7,11 +7,11 @@ from config.settings import get_module_output_dir
 from modules.module_7 import charger_entrees, run
 
 
-entrees = charger_entrees("base7")
+entrees = charger_entrees("base")
 sortie = run(entrees, {"time_limit": 60, "mip_gap": 0.01})
 
 # Sauvegarde des fichiers du contrat (le module lui-même n'écrit rien)
-dossier = get_module_output_dir("base7", 7)
+dossier = get_module_output_dir("base", 7)
 dossier.mkdir(parents=True, exist_ok=True)
 for nom, df in sortie["resultats"].items():
     df.to_csv(dossier / f"{nom}.csv", index=False)

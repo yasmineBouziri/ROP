@@ -105,7 +105,7 @@ def test_retour_couts_m7():
 # --------------------------------------------------------------------------
 @pytest.fixture(scope="module")
 def res_defaut():
-    entrees = charger_entrees(m1.ENTREES, "base1")
+    entrees = charger_entrees(m1.ENTREES, "base")
     t0 = time.perf_counter()
     res = m1.run(entrees, {})
     return res, time.perf_counter() - t0

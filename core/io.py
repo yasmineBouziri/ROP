@@ -22,7 +22,7 @@ class ErreurEntree(ValueError):
     """Fichier absent ou colonnes manquantes."""
 
 
-def resoudre_chemin(source: str, scenario: str = "base1") -> Path:
+def resoudre_chemin(source: str, scenario: str = "base") -> Path:
     if source.startswith("outputs/"):
         return OUTPUTS_DIR / scenario / source[len("outputs/"):]
     return PROJECT_ROOT / source
@@ -39,7 +39,7 @@ def lire_csv(chemin: Path | str, colonnes: list[str] | None = None, nom: str = "
     return df
 
 
-def charger_entrees(entrees_declarees: dict, scenario: str = "base1",
+def charger_entrees(entrees_declarees: dict, scenario: str = "base",
                     fichiers_importes: dict | None = None) -> dict:
     """Charge chaque entrée déclarée et ne garde que les colonnes déclarées.
 
@@ -57,6 +57,8 @@ def charger_entrees(entrees_declarees: dict, scenario: str = "base1",
             resultat[nom] = df
             continue
         candidats = [resoudre_chemin(decl["source"], scenario)]
+        if scenario != "base" and decl["source"].startswith("outputs/"):
+            candidats.append(resoudre_chemin(decl["source"], "base"))
         if decl.get("secours"):
             candidats.append(resoudre_chemin(decl["secours"], scenario))
         chemin = next((c for c in candidats if c.exists()), None)
@@ -71,7 +73,7 @@ def charger_entrees(entrees_declarees: dict, scenario: str = "base1",
     return resultat
 
 
-def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base1") -> list[Path]:
+def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base") -> list[Path]:
     """Écrit chaque DataFrame de ``resultats`` dans outputs/<scenario>/module_X/<nom>.csv."""
     dossier = get_module_output_dir(scenario, module_id)
     dossier.mkdir(parents=True, exist_ok=True)
@@ -84,7 +86,7 @@ def sauvegarder_sorties(resultats: dict, module_id: int, scenario: str = "base1"
     return chemins
 
 
-def etat_entrees(entrees_declarees: dict, scenario: str = "base1") -> list[dict]:
+def etat_entrees(entrees_declarees: dict, scenario: str = "base") -> list[dict]:
     """État de chaque entrée sans la lire (bloc « Dépendances » de l'IHM).
 
     ``etat`` vaut ``ok`` (fichier principal présent), ``secours`` (fichier
@@ -93,9 +95,16 @@ def etat_entrees(entrees_declarees: dict, scenario: str = "base1") -> list[dict]
     etats = []
     for nom, decl in entrees_declarees.items():
         principal = resoudre_chemin(decl["source"], scenario)
+        repli_base = (
+            resoudre_chemin(decl["source"], "base")
+            if scenario != "base" and decl["source"].startswith("outputs/")
+            else None
+        )
         secours = resoudre_chemin(decl["secours"], scenario) if decl.get("secours") else None
         if principal.exists():
             etat, chemin = "ok", principal
+        elif repli_base is not None and repli_base.exists():
+            etat, chemin = "ok", repli_base
         elif secours is not None and secours.exists():
             etat, chemin = "secours", secours
         else:

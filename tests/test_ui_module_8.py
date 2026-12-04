@@ -88,7 +88,7 @@ def test_ui_02_dependances_disponibles_et_secours(tmp_path, monkeypatch):
     """Vérifie la détection des sources M7 vs secours autonome et des fichiers M8."""
     mod = _importer_page_m8()
 
-    etat_depot = mod.charger_entrees_m8(scenario_actif="base8")
+    etat_depot = mod.charger_entrees_m8(scenario_actif="base")
     assert etat_depot["pret"] is True
     assert etat_depot["erreurs"] == []
     deps_par_nom = {d["nom"]: d for d in etat_depot["dependances"]}
@@ -100,7 +100,7 @@ def test_ui_02_dependances_disponibles_et_secours(tmp_path, monkeypatch):
     _creer_csv_complets(tmp_path, avec_m7=True)
     monkeypatch.setattr(mod, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(mod, "OUTPUTS_DIR", tmp_path / "outputs")
-    etat_m7 = mod.charger_entrees_m8(scenario_actif="base8")
+    etat_m7 = mod.charger_entrees_m8(scenario_actif="base")
     assert etat_m7["pret"] is True
     assert etat_m7["utilise_secours"] is False
     deps_m7 = {d["nom"]: d for d in etat_m7["dependances"]}
@@ -118,7 +118,7 @@ def test_ui_03_dependances_manquantes_et_colonnes_attendues(tmp_path, monkeypatc
     monkeypatch.setattr(mod, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(mod, "OUTPUTS_DIR", tmp_path / "outputs")
 
-    etat = mod.charger_entrees_m8(scenario_actif="base8")
+    etat = mod.charger_entrees_m8(scenario_actif="base")
     assert etat["pret"] is False
     deps = {d["nom"]: d for d in etat["dependances"]}
     assert deps["personnel"]["etat"] == "manquant"
@@ -171,10 +171,10 @@ def test_ui_04_05_06_resolution_kpis_separes_scatter_et_graphiques(tmp_path, mon
 
     # Vérifie les 3 catégories de KPIs (Global, Problème A, Problème B)
     mod = _importer_page_m8()
-    etat = mod.charger_entrees_m8(scenario_actif="base8")
+    etat = mod.charger_entrees_m8(scenario_actif="base")
     nb_projets = len(etat["entrees"]["projets"])
 
-    kpis_glob = mod.selectionner_kpis_globaux(res, "base8")
+    kpis_glob = mod.selectionner_kpis_globaux(res, "base")
     kpis_a = mod.selectionner_kpis_partie_a(res)
     kpis_b = mod.selectionner_kpis_partie_b(res, nb_projets)
     assert len(kpis_glob) == 4
@@ -262,8 +262,8 @@ def test_ui_07_statuts_erreurs_validation_et_gurobi_manquant(tmp_path, monkeypat
 def test_ui_08_coherence_selection_et_comparaison_scenarios(tmp_path, monkeypatch):
     """Les scénarios JSON de `scenarios/` alimentent à l'identique la sélection et la comparaison."""
     mod = _importer_page_m8()
-    # Sans JSON dans scenarios/, seul 'base8' est proposé (pas de scénarios fantômes)
-    assert list(mod.catalogue_scenarios_m8({}).keys()) == ["base8"]
+    # Sans JSON dans scenarios/, seul 'base' est proposé (pas de scénarios fantômes)
+    assert list(mod.catalogue_scenarios_m8({}).keys()) == ["base"]
 
     # Les fichiers JSON présents dans ROP/scenarios/ sont bien détectés
     sc_dir = _copier_scenarios_json(tmp_path)

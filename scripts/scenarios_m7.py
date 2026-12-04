@@ -9,10 +9,10 @@ import pandas as pd
 from config.settings import OUTPUTS_DIR, SCENARIOS_DIR, get_module_output_dir
 from modules.module_7 import appliquer_scenario, charger_entrees, run
 
-SCENARIOS = ["base7", "hausse_cout_transport7", "baisse_demande7", "panne_vehicule"]
+SCENARIOS = ["base", "hausse_cout_transport7", "baisse_demande7", "panne_vehicule"]
 
 
-entrees = charger_entrees("base7")
+entrees = charger_entrees("base")
 lignes = []
 for nom in SCENARIOS:
     with open(SCENARIOS_DIR / f"{nom}.json", encoding="utf-8") as f:
@@ -41,7 +41,7 @@ for nom in SCENARIOS:
     print("Scenario termine :", nom, "|", sortie["status"], flush=True)
 
 tab = pd.DataFrame(lignes)
-ref = tab.loc[tab["scenario"] == "base7", "cout_moyen_mensuel_dt"].iloc[0]
+ref = tab.loc[tab["scenario"] == "base", "cout_moyen_mensuel_dt"].iloc[0]
 tab["variation_cout_mensuel_vs_base_pct"] = (100 * (tab["cout_moyen_mensuel_dt"] / ref - 1)).round(1)
 tab.to_csv(OUTPUTS_DIR / "comparaison_scenarios_m7.csv", index=False)
 print("\n" + tab.T.to_string(header=False))
