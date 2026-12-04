@@ -1,6 +1,6 @@
 # Module 5 — Stocks et dimensionnement des lots
 
-Fichier : `modules/module_5.py` · Tests : `tests/test_module_5.py` · Données : `data/module_5/`
+Fichier : `modules/module_5.py` · Page : `ui/pages/05_module_05_stocks.py` · Tests : `tests/test_module_5.py`, `tests/test_ui_module_5.py` · Données : `data/module_5/`
 
 ## 1. Question métier
 
@@ -155,7 +155,7 @@ python -m modules.module_5
 # depuis Python
 python -c "from modules.module_5 import run, tableau_kpi; r = run(None, {'scenario': 'base'}); print(r['status']); print(tableau_kpi(r))"
 
-# tests du modèle, puis de la page (ignorés tant que l'IHM commune de main est absente)
+# tests du modèle et de la page
 python -m pytest tests/test_module_5.py tests/test_ui_module_5.py -v
 
 # interface complète (page « M5 Stocks » dans la barre de navigation)

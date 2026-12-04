@@ -142,12 +142,16 @@ Réseau de base : S01 Ben Arous (nord), S02 Sousse (Sahel) et S03 Sfax (sud) ; d
 ## 6. Exécution
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+# Création et activation de l'environnement virtuel
+python -m venv .venv
+source .venv/bin/activate                        # Linux / macOS
+# .venv\Scripts\Activate.ps1                     # Windows PowerShell
+
 pip install -r requirements.txt
 python scripts/generer_donnees.py              # (re)génère data/master et data/module_1
 python -m modules.module_1 --scenario base     # résout et écrit outputs/base/module_1/
-pytest tests/test_module_1.py -v               # 9 tests (cas à la main, infaisable, temps, contrat)
-streamlit run app.py                           # page « M1 Réseau logistique »
+python -m pytest tests/test_module_1.py -v     # tests (cas à la main, infaisable, temps, contrat)
+streamlit run app.py                           # page « M1 Réseau » (ui/pages/01_module_01_reseau.py)
 ```
 
 ## 7. Limites et hypothèses

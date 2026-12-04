@@ -29,13 +29,14 @@ Paramètres : `time_limit` (60 s), `mip_gap` (0.01), `periodes`, `site`, `avec_t
 
 ## Lancer
 
+```bash
+pip install -r requirements.txt            # gurobipy, pandas, streamlit, etc.
+python scripts/lancer_m7.py                # scénario base, 12 périodes, écrit les CSV
+python scripts/scenarios_m7.py             # 4 scénarios + tableau comparatif
+python -m pytest tests/test_module_7.py -v # tests (cas à la main, infaisable, contrat)
+streamlit run app.py                       # application, puis onglet « M7 Tournées »
 ```
-pip install -r requirements.txt            # gurobipy, pandas, numpy
-python scripts/lancer_m7.py                        # scénario de base7, 12 périodes, écrit les CSV
-python scripts/scenarios_m7.py                     # 4 scénarios + tableau comparatif
-python tests/test_module_7.py              # tests (cas à la main, infaisable, contrat)
-```
-Toujours depuis la racine du dépôt.
+Toujours depuis la racine `ROP/`.
 
 ## Modèle mathématique (une période, un dépôt)
 

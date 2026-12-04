@@ -127,7 +127,7 @@ Dans `personnel.csv`, `dispo_debut_h` et `dispo_fin_h` acceptent une plage uniqu
 Incluent notamment : `tournees_maintenues`, `tournees_reduites`, `tournees_abandonnees`, `postes_souhaites_satisfaits`, `postes_minimaux_satisfaits`, `besoins_non_couverts_total`, `taux_couverture_besoins`, `nb_personnes_affectees`, `heures_totales_affectees`, `cout_main_oeuvre`, `heures_disponibles_horizon` (somme exacte de l'intersection des plages de disponibilité fusionnées de chaque personne avec les bornes exactes $[H_{\min}, H_{\max}]$ de l'horizon des tournées), `taux_utilisation_disponibilites` (`100 * heures_totales_affectees / heures_disponibles_horizon`, valant `0.0` sans erreur si `heures_disponibles_horizon == 0`), `budget_disponible`, `budget_utilise`, `budget_restant`, `gain_estime_investissements`, `nb_projets_retenus`.
 
 ### Graphiques (`graphiques`)
-* `charge_personnel`, `couverture_tournees`, `investissements_projets` : DataFrames compatibles Plotly et `ui/components/affichage.py`.
+* `charge_personnel`, `couverture_tournees`, `investissements_projets` : DataFrames compatibles Plotly et les composants de `ui/components/` (`graphiques.py`, `tableaux.py`).
 * `planning_gantt` (`preparer_donnees_gantt`) : barres de travail par personne et **transitions réelles uniquement entre deux tournées successives d'une même personne** (sans tampon artificiel en fin de journée).
 
 ---
@@ -142,8 +142,15 @@ pip install -r requirements.txt
 ### Tests automatisés
 Depuis le dossier `ROP/` :
 ```bash
-python -m pytest -v tests/test_module_8.py
+python -m pytest -v tests/test_module_8.py tests/test_ui_module_8.py
 ```
+
+### Interface Streamlit
+Depuis le dossier `ROP/` :
+```bash
+streamlit run app.py
+```
+Puis ouvrir l'onglet « M8 Planning » (`ui/pages/08_module_08_planning.py`).
 
 ### Notebook d'audit et de visualisation Plotly
 Depuis le dossier `ROP/` :
@@ -157,7 +164,7 @@ jupyter notebook notebooks/audit_visualisation_module_8.ipynb
 ## 9. Limites et hypothèses métier
 
 * **Convention horaire et tampon de transition** : la convention `"trajet"` (même journée, pas de passage à minuit) et le tampon par défaut `tampon_transition_min = 60.0` minutes (entre deux tournées successives d'une même personne uniquement) sont des règles définitives appliquées dans tout le module.
-* **Intégration réelle M7 → M8** : le module M7 n'étant pas encore présent dans le dépôt, l'exécution autonome utilise `data/module_8/tournees_m7_test.csv` via le mécanisme `secours` de `ENTREES`.
+* **Intégration M7 → M8** : `ENTREES["tournees"]["source"]` pointe vers `outputs/module_7/tournees.csv`, tandis que M7 écrit par défaut dans `outputs/<scenario>/module_7/tournees.csv` (ex. `outputs/base/module_7/tournees.csv`). En exécution autonome sans ce fichier, `core/io.py` bascule automatiquement sur `data/module_8/tournees_m7_test.csv` via le mécanisme `secours`. Dans l'interface (`ui/pages/08_module_08_planning.py`), il est également possible d'importer directement un fichier de tournées M7.
 * **`besoins_tournees.csv`** : effectifs souhaités/minimaux initiaux configurables ; aucune règle arbitraire liant `quantite_kg` au nombre de personnes n'est fabriquée faute de norme de productivité validée.
 * **Horizon des disponibilités** : l'horizon de planification $[H_{\min}, H_{\max}]$ est déduit des bornes extrêmes des tournées de M7 (sauf si `horizon_debut_h` et `horizon_fin_h` sont fournis dans `params`) ; les plages qui se chevauchent pour une même personne sont fusionnées pour éviter tout double comptage, et les personnes hors de $[H_{\min}, H_{\max}]$ comptent pour `0 h` disponibles sur l'horizon.
 * **Gain d'investissement** : `gain_estime_dt` est une estimation prévisionnelle et non un bénéfice réel garanti.

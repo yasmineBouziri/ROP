@@ -212,9 +212,8 @@ Fichiers `scenarios/m6_*.json`, au format commun du projet
   - KPI modèle vs base, graphiques (satisfaction par village, produit et mois, flux site → village),
     tableaux filtrables, export, comparaison de scénarios ;
   - « Enregistrer comme scénario » crée `scenarios/m6_<nom>.json`.
-- Lancer l'application : `streamlit run app.py`, puis « Module 6 ».
+- Lancer l'application : `streamlit run app.py`, puis onglet « M6 Allocation ».
 - Tests : `python -m pytest tests/test_module_6.py tests/test_ui_module_6.py -v`
-  (le test d'interface est ignoré si les composants UI communs ne sont pas présents).
 
 ## 8. Limites et hypothèses
 
