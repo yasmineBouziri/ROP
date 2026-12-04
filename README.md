@@ -59,15 +59,15 @@ Les coûts de transport calculés par M7 peuvent alimenter M1.
 
 ## 6. Structure du dépôt
 
-- `config/` : configuration commune, si nécessaire.
-- `core/` : fonctions communes à plusieurs modules.
-- `data/master/` : données de référence partagées.
-- `data/module_X/` : données propres à chaque module.
-- `modules/` : modèles d'optimisation M1 à M8.
-- `ui/` : interface utilisateur.
-- `scenarios/` : scénarios de simulation.
-- `outputs/` : résultats générés.
-- `tests/` : tests des modules.
+- `config/` : configuration commune, si nécessaire
+- `core/` : fonctions communes à plusieurs modules
+- `data/master/` : données de référence partagées
+- `data/module_X/` : données propres à chaque module
+- `modules/` : modèles d'optimisation M1 à M8
+- `ui/` : interface utilisateur
+- `scenarios/` : scénarios de simulation
+- `outputs/` : résultats généré
+- `tests/` : tests des modules
 
 ## 7. Contrat commun des modules
 
@@ -82,3 +82,8 @@ Elle retourne :
 - `kpi` : indicateurs de performance.
 - `graphiques` : données nécessaires aux visualisations.
 - `meta` : métadonnées, notamment le temps de résolution et la valeur de l'objectif.
+
+## 8. Commande pour tester toute l'application
+pip install -r requirements.txt
+python -m pytest tests
+streamlit run app.py
