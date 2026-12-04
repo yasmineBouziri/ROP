@@ -1,7 +1,7 @@
 {
   "nom": "base",
   "portee": "commun",
-  "description": "Scénario de référence : données par défaut, aucun coefficient modifié.",
+  "description": "ScÃ©nario de rÃ©fÃ©rence : donnÃ©es par dÃ©faut, aucun coefficient modifiÃ©.",
   "coefficients": {
     "demande": 1.0,
     "cout_transport": 1.0,
@@ -11,7 +11,7 @@
   },
   "modules": {
     "module_8": {
-      "convention_horaire": "trajet",
+      "convention_horaire": "m7",
       "budget_max": 60000.0,
       "tampon_transition_min": 60.0
     }

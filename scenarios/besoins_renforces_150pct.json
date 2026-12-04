@@ -2,9 +2,9 @@
   "nom": "besoins_renforces_150pct",
   "module": 8,
   "portee": "module_8",
-  "description": "Besoins souhaités renforcés (× 1,5)",
+  "description": "Besoins souhaitÃ©s renforcÃ©s (Ã— 1,5)",
   "params": {
-    "convention_horaire": "trajet",
+    "convention_horaire": "m7",
     "budget_max": 60000.0,
     "tampon_transition_min": 60.0
   },

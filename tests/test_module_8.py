@@ -68,7 +68,7 @@ def test_opt_01_postes_souhaites_satisfaits_quand_possibles():
     assert res["status"] == "OPTIMAL"
     assert res["meta"]["optimalite_prouvee"] is True
     assert res["meta"]["statut_operationnel"] == "COMPLET"
-    assert res["meta"]["convention_horaire"] == "trajet"
+    assert res["meta"]["convention_horaire"] == "m7"
     assert res["meta"]["tampon_transition_min"] == pytest.approx(60.0)
 
     couv = res["resultats"]["couverture_besoins"]
@@ -99,7 +99,7 @@ def test_opt_03_abandon_tournee_impossible():
     """Une tournée dont le minimum est impossible est abandonnée sans aucune affectation."""
     tournees = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
         ]
     )
     personnel = pd.DataFrame(
@@ -123,9 +123,9 @@ def test_opt_04_respect_priorites():
     """Une tournée prioritaire ne doit jamais être sacrifiée pour plusieurs moins prioritaires."""
     tournees = pd.DataFrame(
         [
-            {"tournee_id": "T_PRIO", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T_B1", "vehicule_id": "VEH02", "site_id": "S01", "ordre": 1, "village_id": "V02", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T_B2", "vehicule_id": "VEH03", "site_id": "S01", "ordre": 1, "village_id": "V03", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T_PRIO", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T_B1", "vehicule_id": "VEH02", "site_id": "S01", "ordre": 1, "village_id": "V02", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T_B2", "vehicule_id": "VEH03", "site_id": "S01", "ordre": 1, "village_id": "V03", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
         ]
     )
     personnel = pd.DataFrame(
@@ -153,7 +153,7 @@ def test_opt_05_lexicographie_et_couts_differents():
     """Exemple obligatoire : 3 personnes nécessaires et 3 disponibles de coûts différents -> toutes 3 affectées, pas seulement les 2 moins chères."""
     tournees = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
         ]
     )
     personnel = pd.DataFrame(
@@ -223,8 +223,8 @@ def test_constr_01_chevauchement_horaire():
     """Une même personne ne peut couvrir deux tournées simultanées."""
     tournees = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T2", "vehicule_id": "VEH02", "site_id": "S01", "ordre": 1, "village_id": "V02", "heure_depart": "09:30", "heure_arrivee": "11:30", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T2", "vehicule_id": "VEH02", "site_id": "S01", "ordre": 1, "village_id": "V02", "heure_arrivee": "09:30", "heure_depart": "11:30", "quantite_kg": 100},
         ]
     )
     personnel = pd.DataFrame(
@@ -244,7 +244,7 @@ def test_constr_01_chevauchement_horaire():
 def test_constr_02_convention_trajet_definitive_et_meme_jour():
     """Convention 'trajet' exclusive : 08:00->11:00 = 3h, rejet arrivée < départ, minuit et 'arret'."""
     t_trajet_ok = pd.DataFrame(
-        [{"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "11:00", "quantite_kg": 100}]
+        [{"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "11:00", "quantite_kg": 100}]
     )
     agg_t = _preparer_tournees(t_trajet_ok)
     assert agg_t.loc[0, "duree_h"] == pytest.approx(3.0)
@@ -258,13 +258,13 @@ def test_constr_02_convention_trajet_definitive_et_meme_jour():
 
     # Arrivée antérieure au départ et passage à minuit (22:00 -> 02:00) doivent être rejetés
     t_invalide_ordre = pd.DataFrame(
-        [{"tournee_id": "T_INV", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "11:00", "heure_arrivee": "09:00", "quantite_kg": 100}]
+        [{"tournee_id": "T_INV", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "11:00", "heure_depart": "09:00", "quantite_kg": 100}]
     )
     with pytest.raises(ErreurValidationM8):
         _preparer_tournees(t_invalide_ordre)
 
     t_minuit = pd.DataFrame(
-        [{"tournee_id": "TN1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "22:00", "heure_arrivee": "02:00", "quantite_kg": 100}]
+        [{"tournee_id": "TN1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "22:00", "heure_depart": "02:00", "quantite_kg": 100}]
     )
     with pytest.raises(ErreurValidationM8):
         _preparer_tournees(t_minuit)
@@ -281,7 +281,7 @@ def test_constr_03_dates_et_jour_offset_meme_jour():
 
     # Une seule des deux colonnes de date -> rejet explicite
     t_une_date = pd.DataFrame(
-        [{"tournee_id": "TD2", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "date_depart": "2026-12-01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100}]
+        [{"tournee_id": "TD2", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "date_depart": "2026-12-01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100}]
     )
     with pytest.raises(ErreurValidationM8):
         _preparer_tournees(t_une_date, convention_horaire="trajet")
@@ -296,8 +296,8 @@ def test_constr_03_dates_et_jour_offset_meme_jour():
     # jour_offset différent entre deux étapes d'une même tournée -> rejet explicite
     t_off_diff = pd.DataFrame(
         [
-            {"tournee_id": "TO1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "jour_offset": 0, "quantite_kg": 100},
-            {"tournee_id": "TO1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 2, "village_id": "V02", "heure_depart": "11:00", "heure_arrivee": "12:00", "jour_offset": 1, "quantite_kg": 100},
+            {"tournee_id": "TO1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "jour_offset": 0, "quantite_kg": 100},
+            {"tournee_id": "TO1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 2, "village_id": "V02", "heure_arrivee": "11:00", "heure_depart": "12:00", "jour_offset": 1, "quantite_kg": 100},
         ]
     )
     with pytest.raises(ErreurValidationM8):
@@ -306,8 +306,8 @@ def test_constr_03_dates_et_jour_offset_meme_jour():
     # Chronologie décroissante selon ordre -> rejet explicite
     t_ordre_inv = pd.DataFrame(
         [
-            {"tournee_id": "TO2", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "11:00", "heure_arrivee": "12:00", "quantite_kg": 100},
-            {"tournee_id": "TO2", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 2, "village_id": "V02", "heure_depart": "09:00", "heure_arrivee": "10:00", "quantite_kg": 100},
+            {"tournee_id": "TO2", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "11:00", "heure_depart": "12:00", "quantite_kg": 100},
+            {"tournee_id": "TO2", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 2, "village_id": "V02", "heure_arrivee": "09:00", "heure_depart": "10:00", "quantite_kg": 100},
         ]
     )
     with pytest.raises(ErreurValidationM8):
@@ -317,7 +317,7 @@ def test_constr_03_dates_et_jour_offset_meme_jour():
 def test_constr_04_05_06_07_indispo_competence_role_et_heures_max():
     """Vérifie indisponibilité, compétence manquante, rôle incompatible et heures_max."""
     tournees = pd.DataFrame(
-        [{"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "12:00", "quantite_kg": 100}]
+        [{"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "12:00", "quantite_kg": 100}]
     )
     besoins = pd.DataFrame(
         [{"tournee_id": "T1", "role": "chauffeur", "nombre_souhaite": 1, "nombre_minimal": 1, "competence_requise": "frigo"}]
@@ -359,8 +359,8 @@ def test_constr_08_tampon_60_min_et_regles_transition():
     # prouve qu'aucun tampon n'est ajouté avant T1 ou après T2 et que 60 min est accepté par défaut.
     t_60 = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T2", "vehicule_id": "VEH01", "site_id": "S02", "ordre": 1, "village_id": "V02", "heure_depart": "11:00", "heure_arrivee": "13:00", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T2", "vehicule_id": "VEH01", "site_id": "S02", "ordre": 1, "village_id": "V02", "heure_arrivee": "11:00", "heure_depart": "13:00", "quantite_kg": 100},
         ]
     )
     p_un = pd.DataFrame(
@@ -373,8 +373,8 @@ def test_constr_08_tampon_60_min_et_regles_transition():
     # 2. Plus de 60 min d'écart (75 min) -> accepté
     t_75 = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T2", "vehicule_id": "VEH01", "site_id": "S02", "ordre": 1, "village_id": "V02", "heure_depart": "11:15", "heure_arrivee": "13:15", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T2", "vehicule_id": "VEH01", "site_id": "S02", "ordre": 1, "village_id": "V02", "heure_arrivee": "11:15", "heure_depart": "13:15", "quantite_kg": 100},
         ]
     )
     p_un_large = pd.DataFrame(
@@ -387,8 +387,8 @@ def test_constr_08_tampon_60_min_et_regles_transition():
     # possible avec une valeur personnalisée (30 min), et possible avec 2 personnes différentes à 60 min !
     t_45 = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T2", "vehicule_id": "VEH01", "site_id": "S02", "ordre": 1, "village_id": "V02", "heure_depart": "10:45", "heure_arrivee": "12:45", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T2", "vehicule_id": "VEH01", "site_id": "S02", "ordre": 1, "village_id": "V02", "heure_arrivee": "10:45", "heure_depart": "12:45", "quantite_kg": 100},
         ]
     )
     res_45_un = resoudre_affectation_personnel(t_45, p_un_large, besoins)
@@ -505,7 +505,7 @@ def test_val_donnees_invalides():
         run({**entrees, "tournees": t_bad})
 
     t_zero = pd.DataFrame(
-        [{"tournee_id": "T01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "08:00", "quantite_kg": 100}]
+        [{"tournee_id": "T01", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "08:00", "quantite_kg": 100}]
     )
     b_zero = pd.DataFrame(
         [{"tournee_id": "T01", "role": "chauffeur", "nombre_souhaite": 1, "nombre_minimal": 1}]
@@ -683,8 +683,8 @@ def test_taux_utilisation_disponibilites_partielles_multi_plages_et_chevauchemen
     """Vérifie disponibilités partielles, plages multiples, fusion des chevauchements, hors horizon et 0 h."""
     tournees = pd.DataFrame(
         [
-            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_depart": "08:00", "heure_arrivee": "10:00", "quantite_kg": 100},
-            {"tournee_id": "T2", "vehicule_id": "VEH02", "site_id": "S01", "ordre": 1, "village_id": "V02", "heure_depart": "14:00", "heure_arrivee": "16:00", "quantite_kg": 100},
+            {"tournee_id": "T1", "vehicule_id": "VEH01", "site_id": "S01", "ordre": 1, "village_id": "V01", "heure_arrivee": "08:00", "heure_depart": "10:00", "quantite_kg": 100},
+            {"tournee_id": "T2", "vehicule_id": "VEH02", "site_id": "S01", "ordre": 1, "village_id": "V02", "heure_arrivee": "14:00", "heure_depart": "16:00", "quantite_kg": 100},
         ]
     )
     # Horizon exact des tournées : [08:00, 16:00]
@@ -736,7 +736,7 @@ def test_integration_format_m7_natif():
         ]
     )
     assert est_format_m7(tournees_m7) is True
-    assert est_format_m7(base_data["tournees"]) is False
+    assert est_format_m7(base_data["tournees"]) is True
 
     df_p1, periodes = filtrer_tournees_m7_par_periode(tournees_m7, periode=1)
     assert periodes == [1, 2]

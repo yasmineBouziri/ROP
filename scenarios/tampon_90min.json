@@ -2,9 +2,9 @@
   "nom": "tampon_90min",
   "module": 8,
   "portee": "module_8",
-  "description": "Tampon de transition renforcé (90 min)",
+  "description": "Tampon de transition renforcÃ© (90 min)",
   "params": {
-    "convention_horaire": "trajet",
+    "convention_horaire": "m7",
     "budget_max": 60000.0,
     "tampon_transition_min": 90.0
   }

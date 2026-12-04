@@ -75,9 +75,9 @@ ENTREES = {
 }
 
 ROLES_VALIDES = {"chauffeur", "logisticien", "benevole"}
-CONVENTION_HORAIRE_DEFINITIVE = "trajet"
 CONVENTION_HORAIRE_M7 = "m7"
-CONVENTIONS_HORAIRES = {CONVENTION_HORAIRE_DEFINITIVE, CONVENTION_HORAIRE_M7}
+CONVENTION_HORAIRE_DEFINITIVE = CONVENTION_HORAIRE_M7
+CONVENTIONS_HORAIRES = {CONVENTION_HORAIRE_M7, "trajet"}
 TAMPON_TRANSITION_DEFAUT_MIN = 60.0
 
 COLONNES_PLANNING = ["personne_id", "tournee_id", "role", "creneau", "heures"]
@@ -442,7 +442,7 @@ def inspecter_etapes_tournees(
 
 def _preparer_tournees(
     df_tournees: pd.DataFrame,
-    convention_horaire: str = "trajet",
+    convention_horaire: str = CONVENTION_HORAIRE_DEFINITIVE,
 ) -> pd.DataFrame:
     """Agrège les étapes d'une tournée en un intervalle sur une seule journée."""
     etapes = inspecter_etapes_tournees(df_tournees, convention_horaire=convention_horaire)
